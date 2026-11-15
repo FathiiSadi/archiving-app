@@ -68,7 +68,7 @@ class ApprovedActivityResource extends Resource
                 TextColumn::make('estimated_budget')->label('الميزانية التقديرية')->numeric(decimalPlaces: 2)->suffix(' د.أ')->placeholder('—'),
             ])
             ->filters([
-                Filters::semester(),
+                Filters::period(),
                 SelectFilter::make('team')->label('الفريق')->options(
                     collect(Team::withApprovedActivities())->mapWithKeys(fn (Team $t) => [$t->value => $t->getLabel()])->all()
                 ),

@@ -7,6 +7,7 @@ use App\Enums\Team;
 use App\Filament\Resources\TajweedStaff\Pages\ManageTajweedStaff;
 use App\Filament\Support\Columns;
 use App\Filament\Support\Fields;
+use App\Filament\Support\Filters;
 use App\Models\TajweedStaff;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
@@ -68,7 +69,7 @@ class TajweedStaffResource extends Resource
                 TextColumn::make('supervised_sections_count')->label('شعب يشرف عليها')->counts('supervisedSections')->alignCenter()->toggleable(),
                 IconColumn::make('is_active')->label('نشط')->boolean()->alignCenter(),
             ])
-            ->filters([SelectFilter::make('role')->label('الصفة')->options(StaffRole::class)])
+            ->filters([Filters::gender(), SelectFilter::make('role')->label('الصفة')->options(StaffRole::class)])
             ->recordActions([ActionGroup::make([EditAction::make()->modalWidth('2xl'), DeleteAction::make()])]);
     }
 

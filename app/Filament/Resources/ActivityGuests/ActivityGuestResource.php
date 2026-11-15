@@ -105,10 +105,10 @@ class ActivityGuestResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->columns(self::tableColumns())
             ->filters([
-                Filters::semester('activity'),
-                Filters::academicYear('activity'),
+                Filters::period('activity'),
                 SelectFilter::make('invitation_status')->label('حالة الدعوة')->options(InvitationStatus::class),
                 SelectFilter::make('role')->label('الصفة')->options(GuestRole::class),
+                Filters::gender(),
             ])
             ->recordActions([
                 ActionGroup::make([

@@ -151,9 +151,9 @@ class RecitationSessionResource extends Resource
             ->defaultSort('held_on', 'desc')
             ->columns(self::tableColumns())
             ->filters([
-                Filters::semester('circle'),
-                Filters::academicYear('circle'),
-                SelectFilter::make('quran_circle_id')->label('الحلقة')->relationship('circle', 'name'),
+                Filters::period('circle'),
+                Filters::perSemesterRecord('quran_circle_id', 'circle', 'الحلقة'),
+                Filters::gender('circle.teacher', 'جنس المعلم'),
                 SelectFilter::make('teacher_attendance')->label('الحالة')->options(TeacherAttendance::class),
             ])
             ->recordActions([ActionGroup::make([EditAction::make()->modalWidth('3xl'), DeleteAction::make()])])

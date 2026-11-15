@@ -138,8 +138,7 @@ class InternalActivityResource extends Resource
                 Columns::link('invoice_url', 'الفاتورة'),
             ])
             ->filters([
-                Filters::semester(),
-                Filters::academicYear(),
+                Filters::period(),
                 SelectFilter::make('vendor_id')->label('المورّد')->relationship('vendor', 'name'),
                 Filters::archiveStatus(),
             ])

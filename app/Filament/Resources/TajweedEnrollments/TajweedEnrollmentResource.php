@@ -134,9 +134,9 @@ class TajweedEnrollmentResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->columns(self::tableColumns())
             ->filters([
-                Filters::semester('section'),
-                Filters::academicYear('section'),
-                SelectFilter::make('tajweed_section_id')->label('الشعبة')->relationship('section', 'name'),
+                Filters::period('section'),
+                Filters::perSemesterRecord('tajweed_section_id', 'section', 'الشعبة'),
+                Filters::gender('student', 'جنس الطالب'),
                 SelectFilter::make('eligibility')->label('الأهلية')->options(Eligibility::class),
             ])
             ->recordActions([ActionGroup::make([EditAction::make()->modalWidth('3xl'), DeleteAction::make()])])

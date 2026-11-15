@@ -125,9 +125,9 @@ class TajweedLessonResource extends Resource
             ->defaultSort('held_on', 'desc')
             ->columns(self::tableColumns())
             ->filters([
-                Filters::semester('section'),
-                Filters::academicYear('section'),
-                SelectFilter::make('tajweed_section_id')->label('الشعبة')->relationship('section', 'name'),
+                Filters::period('section'),
+                Filters::perSemesterRecord('tajweed_section_id', 'section', 'الشعبة'),
+                Filters::gender('section.instructor', 'جنس المدرّس'),
                 SelectFilter::make('type')->label('النوع')->options(LessonType::class),
             ])
             ->recordActions([ActionGroup::make([EditAction::make()->modalWidth('3xl'), DeleteAction::make()])])

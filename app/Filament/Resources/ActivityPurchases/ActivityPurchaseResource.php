@@ -19,9 +19,11 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
@@ -44,7 +46,7 @@ class ActivityPurchaseResource extends Resource
 
     protected static ?string $pluralModelLabel = 'المشتريات والفواتير';
 
-    /** @return array<\Filament\Schemas\Components\Component> */
+    /** @return array<Component> */
     public static function formComponents(bool $withActivity = true): array
     {
         return [
@@ -84,7 +86,7 @@ class ActivityPurchaseResource extends Resource
         ];
     }
 
-    /** @return array<\Filament\Tables\Columns\Column> */
+    /** @return array<Column> */
     public static function tableColumns(bool $withActivity = true): array
     {
         return [
@@ -113,8 +115,7 @@ class ActivityPurchaseResource extends Resource
             ->defaultSort('purchased_on', 'desc')
             ->columns(self::tableColumns())
             ->filters([
-                Filters::semester('activity'),
-                Filters::academicYear('activity'),
+                Filters::period('activity'),
                 TernaryFilter::make('within_budget')->label('الالتزام بالميزانية')
                     ->trueLabel('ضمن الميزانية')->falseLabel('خارج الميزانية'),
             ])

@@ -24,7 +24,6 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
@@ -98,9 +97,9 @@ class CircleEvaluationResource extends Resource
             ->defaultSort('evaluated_on', 'desc')
             ->columns(self::tableColumns())
             ->filters([
-                Filters::semester('circle'),
-                Filters::academicYear('circle'),
-                SelectFilter::make('quran_circle_id')->label('الحلقة')->relationship('circle', 'name'),
+                Filters::period('circle'),
+                Filters::perSemesterRecord('quran_circle_id', 'circle', 'الحلقة'),
+                Filters::gender('circle.teacher', 'جنس المعلم'),
             ])
             ->recordActions([ActionGroup::make([EditAction::make()->modalWidth('3xl'), DeleteAction::make()])])
             ->emptyStateHeading('لا توجد تقييمات');

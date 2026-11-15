@@ -6,6 +6,7 @@ use App\Enums\Team;
 use App\Filament\Resources\TajweedStudents\Pages\ManageTajweedStudents;
 use App\Filament\Support\Columns;
 use App\Filament\Support\Fields;
+use App\Filament\Support\Filters;
 use App\Models\TajweedStudent;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
@@ -17,7 +18,6 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use UnitEnum;
 
@@ -64,7 +64,7 @@ class TajweedStudentResource extends Resource
                 Columns::phone(Team::Tajweed),
                 TextColumn::make('enrollments_count')->label('الشعب المسجل بها')->counts('enrollments')->alignCenter(),
             ])
-            ->filters([SelectFilter::make('gender')->label('الجنس')->options(\App\Enums\Gender::class)])
+            ->filters([Filters::gender()])
             ->recordActions([ActionGroup::make([EditAction::make()->modalWidth('2xl'), DeleteAction::make()])]);
     }
 

@@ -178,8 +178,7 @@ class ActivityResource extends Resource
                 Columns::link('drive_folder_url', 'التوثيق'),
             ])
             ->filters([
-                Filters::semester(),
-                Filters::academicYear(),
+                Filters::period(),
                 SelectFilter::make('status')->label('الحالة')->options(ActivityStatus::class),
                 SelectFilter::make('activity_type_id')->label('النوع')->relationship('type', 'name'),
                 Filters::archiveStatus(),

@@ -12,7 +12,6 @@ use App\Filament\Support\Columns;
 use App\Filament\Support\Fields;
 use App\Filament\Support\Filters;
 use App\Models\QuranCircle;
-use App\Models\QuranTeacher;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -102,9 +101,9 @@ class QuranCircleResource extends Resource
                 Columns::link('drive_folder_url', 'المجلد'),
             ])
             ->filters([
-                Filters::semester(),
-                Filters::academicYear(),
+                Filters::period(),
                 SelectFilter::make('quran_teacher_id')->label('المعلم')->relationship('teacher', 'name'),
+                Filters::gender('teacher', 'جنس المعلم'),
                 Filters::archiveStatus(),
             ])
             ->recordActions([

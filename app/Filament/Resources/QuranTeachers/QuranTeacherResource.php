@@ -6,7 +6,9 @@ use App\Enums\Team;
 use App\Filament\Resources\QuranTeachers\Pages\ManageQuranTeachers;
 use App\Filament\Support\Columns;
 use App\Filament\Support\Fields;
+use App\Filament\Support\Filters;
 use App\Models\QuranTeacher;
+use App\Support\Kpi\Kpi;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -60,11 +62,11 @@ class QuranTeacherResource extends Resource
                 Columns::phone(Team::Quran),
                 TextColumn::make('circles_count')->label('الحلقات')->counts('circles')->alignCenter(),
                 TextColumn::make('circles_avg_teacher_rating')->label('متوسط التقييم')->avg('circles', 'teacher_rating')
-                    ->formatStateUsing(fn ($state) => $state === null ? null : \App\Support\Kpi\Kpi::ratio(number_format((float) $state, 1), 10))
+                    ->formatStateUsing(fn ($state) => $state === null ? null : Kpi::ratio(number_format((float) $state, 1), 10))
                     ->badge()->color('primary')->placeholder('—'),
                 IconColumn::make('is_active')->label('نشط')->boolean()->alignCenter(),
             ])
-            ->filters([TernaryFilter::make('is_active')->label('على رأس العمل')])
+            ->filters([Filters::gender(), TernaryFilter::make('is_active')->label('على رأس العمل')])
             ->recordActions([ActionGroup::make([EditAction::make()->modalWidth('2xl'), DeleteAction::make()])]);
     }
 

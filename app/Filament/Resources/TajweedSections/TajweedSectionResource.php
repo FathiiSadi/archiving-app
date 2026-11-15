@@ -110,10 +110,10 @@ class TajweedSectionResource extends Resource
                 Columns::link('drive_folder_url', 'المجلد'),
             ])
             ->filters([
-                Filters::semester(),
-                Filters::academicYear(),
+                Filters::period(),
                 SelectFilter::make('tajweed_level_id')->label('المستوى')->relationship('level', 'name'),
                 SelectFilter::make('instructor_id')->label('المدرّس')->relationship('instructor', 'name'),
+                Filters::gender('instructor', 'جنس المدرّس'),
                 Filters::archiveStatus(),
             ])
             ->recordActions([
