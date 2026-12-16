@@ -14,6 +14,7 @@ use App\Filament\Support\Fields;
 use App\Filament\Support\Filters;
 use App\Models\TajweedSection;
 use App\Support\Kpi\Kpi;
+use App\Support\Quran\SectionProgress;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -22,6 +23,7 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -70,8 +72,8 @@ class TajweedSectionResource extends Resource
                         ->relationship('supervisor', 'name', $staff(StaffRole::Supervisor))
                         ->searchable()->preload(),
                     TextInput::make('capacity')->label('السعة')->numeric()->minValue(0),
-                    TextInput::make('planned_lessons')->label('عدد الدروس المخططة للمستوى')->numeric()->minValue(1)->required()
-                        ->helperText('يُستخدم لحساب نسبة إنجاز المستوى مقابل هدف الفصل.'),
+                    TextInput::make('planned_lessons')->label('عدد اللقاءات المطلوبة خلال الفصل')->numeric()->minValue(1)->required()
+                        ->helperText('يحدده قائد التجويد، وتُحسب منه نسبة التزام المدرّس.'),
                     TextInput::make('schedule')->label('الموعد')->maxLength(255),
                 ]),
             Section::make('الأرشفة')
@@ -100,12 +102,16 @@ class TajweedSectionResource extends Resource
                 TextColumn::make('instructor.name')->label('المدرّس')->searchable(),
                 Columns::semester(),
                 TextColumn::make('enrollments_count')->label('الطلاب')->alignCenter(),
-                TextColumn::make('lessons_count')->label('إنجاز المستوى')
+                TextColumn::make('lessons_count')->label('التزام المدرّس')
                     ->formatStateUsing(fn (TajweedSection $r) => Kpi::ratio($r->lessons_count, $r->planned_lessons))
                     ->description(fn (TajweedSection $r) => Kpi::percent(Kpi::rate(min($r->lessons_count, $r->planned_lessons), $r->planned_lessons)))
                     ->extraAttributes(['class' => 'tabular-nums']),
                 TextColumn::make('attendance')->label('الالتزام بالحضور')
                     ->state(fn (TajweedSection $r) => Kpi::percent(Kpi::rate($r->lessons_sum_present_count, $r->lessons_sum_enrolled_count))),
+                TextColumn::make('reading')->label('القراءة العملية')
+                    ->state(fn (TajweedSection $r) => Kpi::number(SectionProgress::for($r)->summary()['reading_pages'], 1).' صفحة')
+                    ->description(fn (TajweedSection $r) => SectionProgress::for($r)->summary()['reading'])
+                    ->wrap(),
                 Columns::archiveStatus(),
                 Columns::link('drive_folder_url', 'المجلد'),
             ])
@@ -127,9 +133,49 @@ class TajweedSectionResource extends Resource
             ->emptyStateHeading('لا توجد شعب في هذا الفصل');
     }
 
+    /** The section page (for the instructor and the Tajweed leader): details and semester follow-up. */
+    public static function infolist(Schema $schema): Schema
+    {
+        $summary = fn (TajweedSection $record) => SectionProgress::for($record)->summary();
+
+        return $schema->columns(1)->components([
+            Section::make('معلومات الشعبة')
+                ->columns(['default' => 2, 'md' => 4])
+                ->schema([
+                    TextEntry::make('level.name')->label('المستوى'),
+                    TextEntry::make('instructor.name')->label('المدرّس'),
+                    TextEntry::make('schedule')->label('الموعد')->placeholder('—'),
+                    TextEntry::make('students_count')->label('عدد الطلاب')
+                        ->state(fn (TajweedSection $record) => $summary($record)['students']),
+                ]),
+            Section::make('متابعة الفصل')
+                ->columns(['default' => 2, 'md' => 4])
+                ->schema([
+                    TextEntry::make('teacher_commitment')->label('نسبة التزام المدرّس')
+                        ->state(fn (TajweedSection $record) => Kpi::percent($summary($record)['teacher_commitment']))
+                        ->helperText(fn (TajweedSection $record) => 'أقام '.$summary($record)['held'].' من '.($record->planned_lessons ?: '—').' لقاء')
+                        ->size('lg')->weight('bold'),
+                    TextEntry::make('reading_pages')->label('إجمالي القراءة العملية')
+                        ->state(fn (TajweedSection $record) => Kpi::number($summary($record)['reading_pages'], 1).' صفحة')
+                        ->size('lg')->weight('bold'),
+                    TextEntry::make('avg_attendance')->label('متوسط حضور الطلاب')
+                        ->state(fn (TajweedSection $record) => Kpi::percent($summary($record)['avg_attendance']))
+                        ->size('lg')->weight('bold'),
+                    TextEntry::make('reading')->label('ما تمت قراءته')
+                        ->state(fn (TajweedSection $record) => $summary($record)['reading'])
+                        ->placeholder('—'),
+                ]),
+        ]);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->visibleTo(auth()->user());
+    }
+
     public static function getRelations(): array
     {
-        return [LessonsRelationManager::class, EnrollmentsRelationManager::class];
+        return [EnrollmentsRelationManager::class, LessonsRelationManager::class];
     }
 
     public static function getPages(): array

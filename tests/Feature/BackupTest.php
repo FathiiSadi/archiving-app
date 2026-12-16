@@ -26,7 +26,9 @@ class BackupTest extends TestCase
 
     public function test_backup_covers_every_table_and_restores_exactly(): void
     {
-        $before = collect(ArchiveBackup::TABLES)->mapWithKeys(fn ($t) => [$t => DB::table($t)->orderBy('id')->get()->toArray()]);
+        // Link tables have no id, so rows are compared in a stable order of their own.
+        $read = fn (string $t) => DB::table($t)->get()->sortBy(fn ($row) => json_encode($row))->values()->toArray();
+        $before = collect(ArchiveBackup::TABLES)->mapWithKeys(fn ($t) => [$t => $read($t)]);
 
         $this->artisan('dal:backup')->assertSuccessful();
         $file = ArchiveBackup::files()[0];
@@ -40,7 +42,7 @@ class BackupTest extends TestCase
         $this->artisan('dal:restore', ['file' => $file, '--force' => true])->assertSuccessful();
 
         foreach (ArchiveBackup::TABLES as $table) {
-            $this->assertEquals($before[$table], DB::table($table)->orderBy('id')->get()->toArray(), "Table {$table} differs after restore.");
+            $this->assertEquals($before[$table], $read($table), "Table {$table} differs after restore.");
         }
 
         // New records can still be created after a restore (id sequences are intact).

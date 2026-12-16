@@ -3,14 +3,16 @@
 namespace App\Models;
 
 use App\Enums\Gender;
+use App\Enums\SpeakerStatus;
 use App\Enums\Team;
 use App\Models\Contracts\TeamOwned;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class TajweedStudent extends Model implements TeamOwned
+/** A sheikh / speaker in the Activities team's standing directory. */
+class Speaker extends Model implements TeamOwned
 {
-    protected $fillable = ['name', 'gender', 'phone', 'student_number', 'notes'];
+    protected $fillable = ['name', 'gender', 'phone', 'affiliation', 'status', 'notes'];
 
     protected $hidden = ['phone'];
 
@@ -19,16 +21,17 @@ class TajweedStudent extends Model implements TeamOwned
         return [
             'gender' => Gender::class,
             'phone' => 'encrypted',
+            'status' => SpeakerStatus::class,
         ];
     }
 
     public static function owningTeam(): Team
     {
-        return Team::Tajweed;
+        return Team::Activities;
     }
 
-    public function enrollments(): HasMany
+    public function invitations(): HasMany
     {
-        return $this->hasMany(TajweedEnrollment::class);
+        return $this->hasMany(ActivityGuest::class);
     }
 }

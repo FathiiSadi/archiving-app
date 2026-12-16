@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TajweedStaff;
 
 use App\Enums\StaffRole;
 use App\Enums\Team;
+use App\Enums\UserRole;
 use App\Filament\Resources\TajweedStaff\Pages\ManageTajweedStaff;
 use App\Filament\Support\Columns;
 use App\Filament\Support\Fields;
@@ -52,6 +53,7 @@ class TajweedStaffResource extends Resource
             Fields::gender(),
             Fields::phone(),
             Toggle::make('is_active')->label('على رأس العمل')->default(true)->inline(false),
+            Fields::teacherAccount(UserRole::TajweedTeacher),
             Textarea::make('notes')->label('ملاحظات')->rows(2)->columnSpanFull(),
         ]);
     }

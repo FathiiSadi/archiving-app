@@ -2,12 +2,14 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\Team;
 use App\Filament\Pages\Dashboards\ActivitiesDashboard;
 use App\Filament\Pages\Dashboards\BaseDashboard;
 use App\Filament\Pages\Dashboards\InternalAffairsDashboard;
 use App\Filament\Pages\Dashboards\QuranDashboard;
 use App\Filament\Pages\Dashboards\TajweedDashboard;
-use App\Enums\Team;
+use App\Filament\Resources\QuranCircles\QuranCircleResource;
+use App\Filament\Resources\TajweedSections\TajweedSectionResource;
 use App\Filament\Widgets\Activities\SuppliersTable;
 use App\Filament\Widgets\InternalAffairs\VendorBlacklist;
 use App\Filament\Widgets\InternalAffairs\VendorWhitelist;
@@ -34,7 +36,15 @@ class Dashboard extends BaseDashboard
 
     public function mount(): void
     {
-        $team = auth()->user()?->team();
+        $user = auth()->user();
+        $team = $user?->team();
+
+        // Teachers land on their own circles / sections.
+        if ($user?->isTeacher()) {
+            $this->redirect($team === Team::Quran ? QuranCircleResource::getUrl() : TajweedSectionResource::getUrl(), navigate: true);
+
+            return;
+        }
 
         if ($team !== null) {
             $this->redirect(match ($team) {

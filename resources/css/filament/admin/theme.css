@@ -228,3 +228,24 @@ html:not(.dark) .fi-simple-header-heading {
     color: var(--color-primary-600);
     font-weight: 500;
 }
+
+/* ---- Sign in with Google -------------------------------------------- */
+.dal-google-login {
+    display: grid;
+    gap: 1rem;
+}
+
+.dal-google-login__divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.8125rem;
+    color: rgb(120 113 108);
+}
+
+.dal-google-login__divider::before,
+.dal-google-login__divider::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--dal-line);
+}

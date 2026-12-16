@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class TajweedLevel extends Model implements TeamOwned
 {
-    protected $fillable = ['name', 'sort_order', 'description'];
+    protected $fillable = ['name', 'sort_order', 'description', 'plan', 'plan_url', 'source'];
 
     protected function casts(): array
     {
@@ -24,5 +24,10 @@ class TajweedLevel extends Model implements TeamOwned
     public function sections(): HasMany
     {
         return $this->hasMany(TajweedSection::class);
+    }
+
+    public function exams(): HasMany
+    {
+        return $this->hasMany(TajweedExam::class);
     }
 }

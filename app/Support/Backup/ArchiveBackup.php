@@ -23,10 +23,19 @@ final class ArchiveBackup
     public const TABLES = [
         'users',
         'semesters', 'semester_budgets', 'approved_activities', 'activity_types',
-        'tajweed_staff', 'tajweed_levels', 'tajweed_sections', 'tajweed_lessons', 'tajweed_students', 'tajweed_enrollments',
-        'activities', 'activity_purchases', 'activity_guests',
+        'tajweed_staff', 'tajweed_levels', 'tajweed_sections', 'tajweed_lessons', 'students', 'tajweed_enrollments',
+        'tajweed_lesson_attendance', 'tajweed_exams',
+        'speakers', 'sponsors',
+        'activities', 'activity_purchases', 'activity_guests', 'activity_files',
         'vendors', 'internal_activities',
-        'quran_teachers', 'quran_circles', 'recitation_sessions', 'circle_evaluations',
+        'quran_teachers', 'quran_courses', 'quran_circles', 'quran_circle_students',
+        'recitation_sessions', 'recitation_session_attendance', 'recitations', 'circle_evaluations', 'quran_competitions',
+    ];
+
+    /** Link tables without an id column: their key columns (for ordering) instead. */
+    private const PIVOTS = [
+        'recitation_session_attendance' => ['recitation_session_id', 'student_id'],
+        'tajweed_lesson_attendance' => ['tajweed_lesson_id', 'student_id'],
     ];
 
     /** Framework tables that hold no archive data. */
@@ -50,7 +59,11 @@ final class ArchiveBackup
         // One read-only snapshot so related tables are consistent with each other.
         DB::transaction(function () use (&$tables, &$rows): void {
             foreach (self::TABLES as $table) {
-                $tables[$table] = DB::table($table)->orderBy('id')->get()->map(fn ($row) => (array) $row)->all();
+                $query = DB::table($table);
+                foreach (self::PIVOTS[$table] ?? ['id'] as $column) {
+                    $query->orderBy($column);
+                }
+                $tables[$table] = $query->get()->map(fn ($row) => (array) $row)->all();
                 $rows += count($tables[$table]);
             }
         });
@@ -138,7 +151,7 @@ final class ArchiveBackup
                     $rows += count($chunk);
                 }
 
-                if (DB::getDriverName() === 'pgsql') {
+                if (DB::getDriverName() === 'pgsql' && ! isset(self::PIVOTS[$table])) {
                     DB::statement("select setval(pg_get_serial_sequence('{$table}', 'id'), coalesce(max(id), 1), max(id) is not null) from \"{$table}\"");
                 }
             }

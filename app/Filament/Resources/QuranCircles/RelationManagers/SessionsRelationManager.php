@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\QuranCircles\RelationManagers;
 
 use App\Filament\Resources\RecitationSessions\RecitationSessionResource;
+use App\Models\RecitationSession;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -14,11 +15,17 @@ class SessionsRelationManager extends RelationManager
 {
     protected static string $relationship = 'sessions';
 
-    protected static ?string $title = 'جلسات التسميع';
+    protected static ?string $title = 'اللقاءات (الجلسات)';
 
-    protected static ?string $modelLabel = 'جلسة';
+    protected static ?string $modelLabel = 'لقاء';
 
-    protected static ?string $pluralModelLabel = 'الجلسات';
+    protected static ?string $pluralModelLabel = 'اللقاءات';
+
+    /** Rosters and sessions are filled in from the circle page itself (permissions still apply). */
+    public function isReadOnly(): bool
+    {
+        return false;
+    }
 
     public function form(Schema $schema): Schema
     {
@@ -30,8 +37,12 @@ class SessionsRelationManager extends RelationManager
         return $table
             ->defaultSort('held_on', 'desc')
             ->columns(RecitationSessionResource::tableColumns(withCircle: false))
-            ->headerActions([CreateAction::make()->modalWidth('3xl')])
-            ->recordActions([EditAction::make()->modalWidth('3xl'), DeleteAction::make()])
+            ->modifyQueryUsing(fn ($query) => $query->with('presentStudents'))
+            ->headerActions([CreateAction::make()->modalWidth('4xl')->after(fn (RecitationSession $record) => $record->recalculate())])
+            ->recordActions([
+                EditAction::make()->modalWidth('4xl')->after(fn (RecitationSession $record) => $record->recalculate()),
+                DeleteAction::make(),
+            ])
             ->emptyStateHeading('لا توجد جلسات لهذه الحلقة');
     }
 }

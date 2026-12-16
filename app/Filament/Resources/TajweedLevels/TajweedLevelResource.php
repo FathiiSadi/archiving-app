@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\TajweedLevels;
 
 use App\Filament\Resources\TajweedLevels\Pages\ManageTajweedLevels;
+use App\Filament\Support\Columns;
+use App\Filament\Support\Fields;
 use App\Models\TajweedLevel;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
@@ -37,6 +39,9 @@ class TajweedLevelResource extends Resource
             TextInput::make('name')->label('اسم المستوى')->required()->maxLength(255)->unique(ignoreRecord: true),
             TextInput::make('sort_order')->label('الترتيب')->numeric()->minValue(0)->default(fn () => (TajweedLevel::max('sort_order') ?? 0) + 1),
             Textarea::make('description')->label('الوصف / المنهج')->rows(3)->columnSpanFull(),
+            Textarea::make('plan')->label('خطة المستوى')->rows(4)->columnSpanFull(),
+            TextInput::make('source')->label('المصدر المعتمد')->maxLength(255),
+            Fields::link('plan_url', 'ملف الخطة'),
         ]);
     }
 
@@ -48,7 +53,10 @@ class TajweedLevelResource extends Resource
             ->columns([
                 TextColumn::make('sort_order')->label('#')->alignCenter(),
                 TextColumn::make('name')->label('المستوى')->weight('medium'),
-                TextColumn::make('description')->label('الوصف')->limit(80)->placeholder('—'),
+                TextColumn::make('description')->label('الوصف')->limit(80)->placeholder('—')->toggleable(),
+                TextColumn::make('plan')->label('الخطة')->limit(60)->wrap()->placeholder('—'),
+                TextColumn::make('source')->label('المصدر المعتمد')->placeholder('—'),
+                Columns::link('plan_url', 'ملف الخطة'),
                 TextColumn::make('sections_count')->label('الشعب')->counts('sections')->alignCenter(),
             ])
             ->recordActions([ActionGroup::make([EditAction::make(), DeleteAction::make()])]);

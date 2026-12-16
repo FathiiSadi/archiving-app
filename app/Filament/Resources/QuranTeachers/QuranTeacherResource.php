@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\QuranTeachers;
 
 use App\Enums\Team;
+use App\Enums\UserRole;
 use App\Filament\Resources\QuranTeachers\Pages\ManageQuranTeachers;
 use App\Filament\Support\Columns;
 use App\Filament\Support\Fields;
@@ -48,6 +49,7 @@ class QuranTeacherResource extends Resource
             Fields::phone(),
             Fields::gender(),
             Toggle::make('is_active')->label('على رأس العمل')->default(true)->inline(false),
+            Fields::teacherAccount(UserRole::QuranTeacher),
             Textarea::make('notes')->label('ملاحظات')->rows(2)->columnSpanFull(),
         ]);
     }
@@ -65,6 +67,8 @@ class QuranTeacherResource extends Resource
                     ->formatStateUsing(fn ($state) => $state === null ? null : Kpi::ratio(number_format((float) $state, 1), 10))
                     ->badge()->color('primary')->placeholder('—'),
                 IconColumn::make('is_active')->label('نشط')->boolean()->alignCenter(),
+                TextColumn::make('user.email')->label('حساب الدخول')->placeholder('—')->toggleable()
+                    ->extraAttributes(['dir' => 'ltr']),
             ])
             ->filters([Filters::gender(), TernaryFilter::make('is_active')->label('على رأس العمل')])
             ->recordActions([ActionGroup::make([EditAction::make()->modalWidth('2xl'), DeleteAction::make()])]);

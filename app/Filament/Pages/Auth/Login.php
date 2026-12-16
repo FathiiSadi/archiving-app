@@ -22,6 +22,6 @@ class Login extends BaseLogin
 
     public function getSubheading(): string|Htmlable|null
     {
-        return 'ادخل بريدك الإلكتروني وكلمة المرور للوصول إلى نظام جهتك.';
+        return 'ادخل بريدك الإلكتروني وكلمة المرور، أو سجّل الدخول بحساب Google المسجّل لدى مدير النظام.';
     }
 }

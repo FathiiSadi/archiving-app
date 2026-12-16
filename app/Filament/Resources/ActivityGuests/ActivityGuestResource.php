@@ -6,8 +6,8 @@ use App\Enums\GuestRole;
 use App\Enums\InvitationStatus;
 use App\Enums\Team;
 use App\Filament\Resources\ActivityGuests\Pages\ManageActivityGuests;
+use App\Filament\Resources\Speakers\SpeakerResource;
 use App\Filament\Support\Columns;
-use App\Filament\Support\Fields;
 use App\Filament\Support\Filters;
 use App\Models\Activity;
 use App\Models\ActivityGuest;
@@ -38,11 +38,11 @@ class ActivityGuestResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'فريق الأنشطة';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 5;
 
-    protected static ?string $modelLabel = 'ضيف';
+    protected static ?string $modelLabel = 'دعوة';
 
-    protected static ?string $pluralModelLabel = 'الضيوف والمتحدثون';
+    protected static ?string $pluralModelLabel = 'دعوات الضيوف للأنشطة';
 
     public static function formComponents(bool $withActivity = true): array
     {
@@ -61,11 +61,17 @@ class ActivityGuestResource extends Resource
                         ->required()
                         ->columnSpanFull(),
                 ] : []),
-                TextInput::make('name')->label('الاسم')->required()->maxLength(255),
+                Select::make('speaker_id')
+                    ->label('الضيف / المتحدث')
+                    ->relationship('speaker', 'name')
+                    ->searchable()
+                    ->preload()
+                    ->required()
+                    ->createOptionForm(SpeakerResource::formComponents())
+                    ->createOptionModalHeading('إضافة شيخ / متحدث إلى القائمة')
+                    ->helperText('من قائمة الضيوف والمتحدثين، أو أضف اسماً جديداً.')
+                    ->columnSpanFull(),
                 ToggleButtons::make('role')->label('الصفة')->options(GuestRole::class)->default(GuestRole::Guest)->inline()->grouped()->required(),
-                Fields::gender(),
-                Fields::phone(),
-                TextInput::make('affiliation')->label('الجهة / المسمى')->maxLength(255),
                 TextInput::make('topic')->label('موضوع المشاركة')->maxLength(255),
                 ToggleButtons::make('invitation_status')
                     ->label('حالة الدعوة')

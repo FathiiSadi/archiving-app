@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TajweedSections\RelationManagers;
 
 use App\Filament\Resources\TajweedLessons\TajweedLessonResource;
+use App\Models\TajweedLesson;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -20,6 +21,12 @@ class LessonsRelationManager extends RelationManager
 
     protected static ?string $pluralModelLabel = 'الدروس';
 
+    /** Lessons are logged from the section page itself (permissions still apply). */
+    public function isReadOnly(): bool
+    {
+        return false;
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->columns(1)->components(TajweedLessonResource::formComponents(withSection: false));
@@ -30,8 +37,12 @@ class LessonsRelationManager extends RelationManager
         return $table
             ->defaultSort('held_on', 'desc')
             ->columns(TajweedLessonResource::tableColumns(withSection: false))
-            ->headerActions([CreateAction::make()->modalWidth('3xl')])
-            ->recordActions([EditAction::make()->modalWidth('3xl'), DeleteAction::make()])
+            ->modifyQueryUsing(fn ($query) => $query->with('presentStudents'))
+            ->headerActions([CreateAction::make()->modalWidth('4xl')->after(fn (TajweedLesson $record) => $record->recalculate())])
+            ->recordActions([
+                EditAction::make()->modalWidth('4xl')->after(fn (TajweedLesson $record) => $record->recalculate()),
+                DeleteAction::make(),
+            ])
             ->emptyStateHeading('لا توجد دروس لهذه الشعبة');
     }
 }

@@ -78,6 +78,9 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([])
+            // Install-as-app tags (manifest, icons). Kept off the unbranded sign-in pages.
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => request()->routeIs('filament.admin.auth.*') ? '' : Blade::render('<x-filament.pwa-head />'))
+            ->renderHook(PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, fn () => Blade::render('<x-filament.google-login />'))
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn () => Blade::render('<x-filament.sidebar-footer />'))
             ->middleware([
                 EncryptCookies::class,

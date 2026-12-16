@@ -1,13 +1,13 @@
 <?php
 
-namespace App\Filament\Resources\TajweedStudents;
+namespace App\Filament\Resources\Students;
 
 use App\Enums\Team;
-use App\Filament\Resources\TajweedStudents\Pages\ManageTajweedStudents;
+use App\Filament\Resources\Students\Pages\ManageStudents;
 use App\Filament\Support\Columns;
 use App\Filament\Support\Fields;
 use App\Filament\Support\Filters;
-use App\Models\TajweedStudent;
+use App\Models\Student;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -21,19 +21,23 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
 
-class TajweedStudentResource extends Resource
+class StudentResource extends Resource
 {
-    protected static ?string $model = TajweedStudent::class;
+    protected static ?string $model = Student::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
 
-    protected static string|UnitEnum|null $navigationGroup = 'فريق التجويد';
+    /** One list shared by both teams; it sits under the viewer's own team. */
+    public static function getNavigationGroup(): string|UnitEnum|null
+    {
+        return auth()->user()?->ledTeam() === Team::Quran ? 'فريق التحفيظ' : 'فريق التجويد';
+    }
 
     protected static ?int $navigationSort = 5;
 
     protected static ?string $modelLabel = 'طالب';
 
-    protected static ?string $pluralModelLabel = 'الطلاب';
+    protected static ?string $pluralModelLabel = 'الطلاب (تحفيظ وتجويد)';
 
     protected static ?string $recordTitleAttribute = 'name';
 
@@ -61,8 +65,9 @@ class TajweedStudentResource extends Resource
                 TextColumn::make('name')->label('الطالب')->searchable()->weight('medium'),
                 TextColumn::make('student_number')->label('الرقم الجامعي')->searchable()->placeholder('—'),
                 TextColumn::make('gender')->label('الجنس')->badge(),
-                Columns::phone(Team::Tajweed),
-                TextColumn::make('enrollments_count')->label('الشعب المسجل بها')->counts('enrollments')->alignCenter(),
+                Columns::phone(auth()->user()?->ledTeam() === Team::Quran ? Team::Quran : Team::Tajweed),
+                TextColumn::make('quran_circles_count')->label('حلقات التحفيظ')->counts('quranCircles')->alignCenter(),
+                TextColumn::make('enrollments_count')->label('شعب التجويد')->counts('enrollments')->alignCenter(),
             ])
             ->filters([Filters::gender()])
             ->recordActions([ActionGroup::make([EditAction::make()->modalWidth('2xl'), DeleteAction::make()])]);
@@ -70,6 +75,6 @@ class TajweedStudentResource extends Resource
 
     public static function getPages(): array
     {
-        return ['index' => ManageTajweedStudents::route('/')];
+        return ['index' => ManageStudents::route('/')];
     }
 }

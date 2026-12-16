@@ -2,9 +2,12 @@
 
 namespace App\Providers;
 
+use App\Enums\Team;
 use App\Http\Responses\LoginResponse;
 use App\Models\Contracts\SettingsRecord;
+use App\Models\Contracts\TeacherAccessible;
 use App\Models\Contracts\TeamOwned;
+use App\Models\Student;
 use App\Models\User;
 use App\Support\Kpi\KpiCache;
 use Carbon\CarbonImmutable;
@@ -46,7 +49,7 @@ class AppServiceProvider extends ServiceProvider
             Event::listen("eloquent.{$event}: *", function (string $name, array $payload): void {
                 $model = $payload[0] ?? null;
 
-                if ($model instanceof TeamOwned || $model instanceof SettingsRecord) {
+                if ($model instanceof TeamOwned || $model instanceof SettingsRecord || $model instanceof Student) {
                     KpiCache::flush();
                 }
             });
@@ -55,7 +58,9 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * One rule set for every record in the system (BR-16):
-     *  - team records: everyone with read access to the team may view; only the team's leader may write;
+     *  - team records: everyone with read access to the team may view; only the team's leader (and admins) may write;
+     *  - teachers: only their own circles / sections, and write only sessions / lessons of those;
+     *  - students: shared by the Quran and Tajweed teams;
      *  - settings: everyone signed in may view; admins and management may write;
      *  - users: admins only.
      */
@@ -75,6 +80,16 @@ class AppServiceProvider extends ServiceProvider
 
             $isRead = in_array($ability, ['viewAny', 'view'], true);
 
+            if ($user->isTeacher()) {
+                return $this->teacherMay($user, $class, $target, $isRead, $ability);
+            }
+
+            if ($class === Student::class) {
+                return $isRead
+                    ? $user->canViewTeam(Team::Quran) || $user->canViewTeam(Team::Tajweed)
+                    : $user->canManageTeam(Team::Quran) || $user->canManageTeam(Team::Tajweed);
+            }
+
             if (is_subclass_of($class, TeamOwned::class)) {
                 $team = $class::owningTeam();
 
@@ -91,5 +106,26 @@ class AppServiceProvider extends ServiceProvider
 
             return null;
         });
+    }
+
+    /** @param  class-string  $class */
+    private function teacherMay(User $user, string $class, mixed $target, bool $isRead, string $ability): bool
+    {
+        // Students are reached through the teacher's own roster, not the shared list.
+        if (! is_subclass_of($class, TeacherAccessible::class) || $class::owningTeam() !== $user->team()) {
+            return false;
+        }
+
+        if (! $isRead && ! $class::teachersMayWrite()) {
+            return false;
+        }
+
+        // Class-level checks (list pages, "create") pass; the resource narrows the list to the
+        // teacher's own circles, and every record is checked here before it is shown or changed.
+        if (! is_object($target)) {
+            return $isRead || $ability === 'create';
+        }
+
+        return $target->isTaughtBy($user);
     }
 }

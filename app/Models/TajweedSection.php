@@ -6,12 +6,13 @@ use App\Enums\ArchiveStatus;
 use App\Enums\Team;
 use App\Models\Concerns\InSemester;
 use App\Models\Concerns\TracksAuthor;
-use App\Models\Contracts\TeamOwned;
+use App\Models\Contracts\TeacherAccessible;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class TajweedSection extends Model implements TeamOwned
+class TajweedSection extends Model implements TeacherAccessible
 {
     use InSemester, TracksAuthor;
 
@@ -32,6 +33,23 @@ class TajweedSection extends Model implements TeamOwned
     public static function owningTeam(): Team
     {
         return Team::Tajweed;
+    }
+
+    public static function teachersMayWrite(): bool
+    {
+        return false;
+    }
+
+    public function isTaughtBy(User $user): bool
+    {
+        return $user->tajweedStaff !== null && $this->instructor_id === $user->tajweedStaff->id;
+    }
+
+    public function scopeVisibleTo(Builder $query, ?User $user): Builder
+    {
+        return $user?->isTeacher()
+            ? $query->where($this->qualifyColumn('instructor_id'), $user->tajweedStaff?->id ?? 0)
+            : $query;
     }
 
     public function level(): BelongsTo

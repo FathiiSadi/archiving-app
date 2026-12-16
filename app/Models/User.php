@@ -8,6 +8,7 @@ use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -18,7 +19,7 @@ class User extends Authenticatable implements FilamentUser
 
     protected $fillable = ['name', 'email', 'password', 'role', 'is_active'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'google_id'];
 
     protected function casts(): array
     {
@@ -45,27 +46,53 @@ class User extends Authenticatable implements FilamentUser
         return $this->role === UserRole::Management;
     }
 
+    public function isTeacher(): bool
+    {
+        return (bool) $this->role?->isTeacher();
+    }
+
     public function team(): ?Team
     {
         return $this->role?->team();
     }
 
-    /** Read access to a team's archive and dashboard. */
-    public function canViewTeam(Team $team): bool
+    /** The team this user leads (teachers belong to a team but do not lead it). */
+    public function ledTeam(): ?Team
     {
-        return $this->isAdmin() || $this->isManagement() || $this->team() === $team;
+        return $this->role?->isLeader() ? $this->team() : null;
     }
 
-    /** Data entry is restricted to the team's own leader (BR-16). */
+    /** The Quran teacher record linked to this sign-in (for quran_teacher accounts). */
+    public function quranTeacher(): HasOne
+    {
+        return $this->hasOne(QuranTeacher::class);
+    }
+
+    /** The Tajweed instructor record linked to this sign-in (for tajweed_teacher accounts). */
+    public function tajweedStaff(): HasOne
+    {
+        return $this->hasOne(TajweedStaff::class);
+    }
+
+    /**
+     * Read access to a team's whole archive and dashboard. Teachers do not have it: they only
+     * reach their own circles / sections (see App\Models\Contracts\TeacherAccessible).
+     */
+    public function canViewTeam(Team $team): bool
+    {
+        return $this->isAdmin() || $this->isManagement() || $this->ledTeam() === $team;
+    }
+
+    /** Data entry belongs to the team's own leader; admins may edit everything. */
     public function canManageTeam(Team $team): bool
     {
-        return $this->team() === $team;
+        return $this->isAdmin() || $this->ledTeam() === $team;
     }
 
     /** Phone numbers are shown in full only to the owning team's leader and admins (BR-16). */
     public function canSeeContactsOf(Team $team): bool
     {
-        return $this->isAdmin() || $this->team() === $team;
+        return $this->isAdmin() || $this->ledTeam() === $team;
     }
 
     public function canManageSettings(): bool

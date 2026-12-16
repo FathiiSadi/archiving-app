@@ -26,6 +26,7 @@ class EditProfile extends BaseEditProfile
     protected function getCurrentPasswordFormComponent(): Component
     {
         return parent::getCurrentPasswordFormComponent()
-            ->visible(fn (Get $get): bool => filled($get('password')));
+            // Google-only accounts have no password yet, so they set their first one without it.
+            ->visible(fn (Get $get): bool => filled($get('password')) && filled(auth()->user()?->getAuthPassword()));
     }
 }

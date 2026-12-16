@@ -4,14 +4,14 @@ namespace App\Models;
 
 use App\Enums\Eligibility;
 use App\Enums\Team;
-use App\Models\Contracts\TeamOwned;
+use App\Models\Contracts\TeacherAccessible;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class TajweedEnrollment extends Model implements TeamOwned
+class TajweedEnrollment extends Model implements TeacherAccessible
 {
     protected $fillable = [
-        'tajweed_section_id', 'tajweed_student_id', 'recitation_score', 'practical_score',
+        'tajweed_section_id', 'student_id', 'recitation_score', 'practical_score',
         'final_exam_score', 'eligibility', 'notes',
     ];
 
@@ -30,6 +30,16 @@ class TajweedEnrollment extends Model implements TeamOwned
         return Team::Tajweed;
     }
 
+    public static function teachersMayWrite(): bool
+    {
+        return false;
+    }
+
+    public function isTaughtBy(User $user): bool
+    {
+        return (bool) $this->loadMissing('section')->section?->isTaughtBy($user);
+    }
+
     public function section(): BelongsTo
     {
         return $this->belongsTo(TajweedSection::class, 'tajweed_section_id');
@@ -37,6 +47,6 @@ class TajweedEnrollment extends Model implements TeamOwned
 
     public function student(): BelongsTo
     {
-        return $this->belongsTo(TajweedStudent::class, 'tajweed_student_id');
+        return $this->belongsTo(Student::class, 'student_id');
     }
 }

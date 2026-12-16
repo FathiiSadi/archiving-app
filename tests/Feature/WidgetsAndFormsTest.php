@@ -10,16 +10,12 @@ use App\Filament\Resources\Activities\Pages\CreateActivity;
 use App\Filament\Resources\Activities\Pages\EditActivity;
 use App\Filament\Resources\Activities\RelationManagers\PurchasesRelationManager;
 use App\Filament\Resources\InternalActivities\Pages\CreateInternalActivity;
-use App\Filament\Resources\RecitationSessions\Pages\ManageRecitationSessions;
 use App\Models\Activity;
 use App\Models\ApprovedActivity;
 use App\Models\InternalActivity;
-use App\Models\QuranCircle;
-use App\Models\RecitationSession;
 use App\Models\Semester;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
-use Filament\Actions\CreateAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -84,8 +80,14 @@ class WidgetsAndFormsTest extends TestCase
                 'expected_attendance' => 80,
                 'actual_attendance' => 64,
                 'rating' => 4,
-                'archive_status' => ArchiveStatus::Complete,
                 'drive_folder_url' => 'https://drive.google.com/drive/folders/1TestFolderAbcdef',
+                'concept_url' => 'https://drive.google.com/file/d/1Concept',
+                'final_concept_url' => 'https://drive.google.com/file/d/1Final',
+                'permit_url' => 'https://drive.google.com/file/d/1Permit',
+                'plan_url' => 'https://drive.google.com/file/d/1Plan',
+                'agenda' => 'افتتاح، محاضرة، ختام',
+                'duration_minutes' => 90,
+                'problems' => 'تأخر الضيف',
             ])
             ->assertSchemaStateSet(['name' => $approved->name])
             ->call('create')
@@ -93,6 +95,8 @@ class WidgetsAndFormsTest extends TestCase
 
         $activity = Activity::latest('id')->first();
         $this->assertSame($approved->name, $activity->name);
+        $this->assertSame(ArchiveStatus::Complete, $activity->archive_status);
+        $this->assertSame(90, $activity->duration_minutes);
         $this->assertEquals(80.0, $activity->attendanceRate());
         $this->assertNotNull($activity->created_by);
 
@@ -127,28 +131,6 @@ class WidgetsAndFormsTest extends TestCase
             ])
             ->call('create')
             ->assertHasFormErrors(['actual_attendance' => 'required', 'rating' => 'required', 'drive_folder_url']);
-    }
-
-    public function test_quran_leader_logs_a_session_quickly(): void
-    {
-        $this->as(UserRole::QuranLeader);
-        $circle = QuranCircle::where('semester_id', Semester::current()->id)->first();
-
-        Livewire::test(ManageRecitationSessions::class)
-            ->callAction(CreateAction::class, [
-                'quran_circle_id' => $circle->id,
-                'held_on' => '2026-04-01',
-                'teacher_attendance' => 'held',
-                'mode' => 'in_person',
-                'duration_minutes' => 60,
-                'total_students' => 12,
-                'present_students' => 10,
-                'new_pages' => 5,
-                'revision_pages' => 7.5,
-            ])
-            ->assertHasNoActionErrors();
-
-        $this->assertEquals(12.5, (float) RecitationSession::latest('id')->first()->pages_recited);
     }
 
     public function test_internal_affairs_activity_must_come_from_approved_list(): void

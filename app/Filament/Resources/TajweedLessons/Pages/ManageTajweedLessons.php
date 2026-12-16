@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TajweedLessons\Pages;
 
 use App\Filament\Resources\TajweedLessons\TajweedLessonResource;
+use App\Models\TajweedLesson;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
 
@@ -13,7 +14,7 @@ class ManageTajweedLessons extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->modalWidth('3xl'),
+            CreateAction::make()->modalWidth('4xl')->after(fn (TajweedLesson $record) => $record->recalculate()),
         ];
     }
 }

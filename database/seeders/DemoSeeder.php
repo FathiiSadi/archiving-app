@@ -4,12 +4,15 @@ namespace Database\Seeders;
 
 use App\Enums\ActivityStatus;
 use App\Enums\ArchiveStatus;
+use App\Enums\CourseKind;
 use App\Enums\Eligibility;
 use App\Enums\Gender;
 use App\Enums\GuestRole;
 use App\Enums\InvitationStatus;
 use App\Enums\LessonType;
+use App\Enums\RecitationType;
 use App\Enums\SessionMode;
+use App\Enums\SpeakerStatus;
 use App\Enums\StaffRole;
 use App\Enums\TeacherAttendance;
 use App\Enums\Team;
@@ -21,14 +24,20 @@ use App\Models\ActivityType;
 use App\Models\ApprovedActivity;
 use App\Models\InternalActivity;
 use App\Models\QuranCircle;
+use App\Models\QuranCompetition;
+use App\Models\QuranCourse;
 use App\Models\QuranTeacher;
 use App\Models\Semester;
+use App\Models\Speaker;
+use App\Models\Sponsor;
+use App\Models\Student;
+use App\Models\TajweedExam;
 use App\Models\TajweedLevel;
 use App\Models\TajweedSection;
 use App\Models\TajweedStaff;
-use App\Models\TajweedStudent;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Support\Quran\Mushaf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
@@ -80,6 +89,8 @@ class DemoSeeder extends Seeder
 
     private Collection $vendors;
 
+    private Collection $speakers;
+
     private int $studentSerial = 0;
 
     public function run(): void
@@ -103,6 +114,13 @@ class DemoSeeder extends Seeder
             });
             $this->command?->info("  ✓ {$semester->label}");
         }
+
+        // The demo teacher accounts follow a circle / section of the current semester.
+        $current = Semester::current();
+        QuranCircle::where('semester_id', $current?->id)->first()?->teacher
+            ?->update(['user_id' => User::where('email', 'quran.teacher@dal.test')->value('id')]);
+        TajweedSection::where('semester_id', $current?->id)->first()?->instructor
+            ?->update(['user_id' => User::where('email', 'tajweed.teacher@dal.test')->value('id')]);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -158,6 +176,97 @@ class DemoSeeder extends Seeder
     }
 
     /** Dates spread across the semester, never past its end. */
+    private function newStudent(?Gender $gender = null): Student
+    {
+        [$name, $gender] = $this->person($gender);
+        $this->studentSerial++;
+
+        return Student::create([
+            'name' => $name,
+            'gender' => $gender,
+            'phone' => $this->phone(),
+            'student_number' => '20'.str_pad((string) (240000 + $this->studentSerial), 6, '0', STR_PAD_LEFT),
+        ]);
+    }
+
+    /**
+     * One circle session with attendance by name and each present student's recitation,
+     * written in bulk (the demo has thousands of rows) with the same totals the app computes.
+     *
+     * @param  array<int, array{id: int, start: int, next: int, diligence: int}>  $roster  updated in place
+     */
+    private function seedSession(QuranCircle $circle, array &$roster, int $targetTo, array $attributes): void
+    {
+        $held = $attributes['teacher_attendance'] === TeacherAttendance::Held;
+        $online = $attributes['mode'] === SessionMode::Online;
+        $present = [];
+        $recitations = [];
+        $now = now();
+
+        foreach ($roster as &$student) {
+            if (! $held || ! $this->chance($student['diligence'])) {
+                continue;
+            }
+            $present[] = $student['id'];
+
+            if ($student['next'] <= $targetTo && $this->chance(80)) {
+                $from = $student['next'];
+                $to = min($targetTo, $from + mt_rand(3, 12));
+                $recitations[] = $this->recitationRow($student['id'], RecitationType::Memorization, $from, $to, $now);
+                $student['next'] = $to + 1;
+            }
+            if ($student['next'] > $student['start'] && $this->chance(50)) {
+                $to = $student['next'] - 1;
+                $from = max($student['start'], $to - mt_rand(5, 20));
+                $recitations[] = $this->recitationRow($student['id'], RecitationType::Revision, $from, $to, $now);
+            }
+        }
+        unset($student);
+
+        $new = array_sum(array_map(fn ($r) => $r['type'] === RecitationType::Memorization->value ? $r['pages'] : 0, $recitations));
+        $revision = array_sum(array_map(fn ($r) => $r['type'] === RecitationType::Revision->value ? $r['pages'] : 0, $recitations));
+
+        $session = $circle->sessions()->create($attributes + [
+            'total_students' => count($roster),
+            'present_students' => count($present),
+            'new_pages' => $new,
+            'revision_pages' => $revision,
+            'tafsir_summary' => $held ? $this->pick(['أسباب النزول ومعاني المفردات', 'المقاصد العامة للسورة', 'الأحكام المستفادة من الآيات']) : null,
+            'preparation_source' => $held ? $this->pick(['تفسير السعدي', 'التفسير الميسر', 'تفسير ابن كثير']) : null,
+            'online_methods' => $held && $online ? $this->pick([['questions'], ['kahoot'], ['questions', 'presentation']]) : null,
+        ]);
+
+        DB::table('recitation_session_attendance')->insert(array_map(fn ($id) => ['recitation_session_id' => $session->id, 'student_id' => $id], $present));
+        DB::table('recitations')->insert(array_map(fn ($r) => $r + ['recitation_session_id' => $session->id], $recitations));
+    }
+
+    private function recitationRow(int $studentId, RecitationType $type, int $fromId, int $toId, $now): array
+    {
+        [$fs, $fa] = Mushaf::surahAyah($fromId);
+        [$ts, $ta] = Mushaf::surahAyah($toId);
+
+        return [
+            'student_id' => $studentId, 'type' => $type->value,
+            'from_surah' => $fs, 'from_ayah' => $fa, 'to_surah' => $ts, 'to_ayah' => $ta,
+            'from_id' => $fromId, 'to_id' => $toId, 'pages' => Mushaf::pages($fromId, $toId),
+            'created_at' => $now, 'updated_at' => $now,
+        ];
+    }
+
+    /** Required activity files matching an archive status: all four, some, or none. */
+    private function activityFiles(ArchiveStatus $status): array
+    {
+        $count = match ($status) {
+            ArchiveStatus::Complete => 4,
+            ArchiveStatus::Incomplete => mt_rand(1, 3),
+            ArchiveStatus::NotArchived => 0,
+        };
+
+        return collect(array_keys(Activity::REQUIRED_FILES))
+            ->mapWithKeys(fn (string $field, int $i) => [$field => $i < $count ? $this->link(self::DRIVE_FILE) : null])
+            ->all();
+    }
+
     private function dateIn(Semester $semester, float $fraction): CarbonImmutable
     {
         $start = CarbonImmutable::parse($semester->starts_on);
@@ -177,6 +286,8 @@ class DemoSeeder extends Seeder
             ['قائد التحفيظ', 'quran@dal.test', UserRole::QuranLeader],
             ['قائد التجويد', 'tajweed@dal.test', UserRole::TajweedLeader],
             ['قائد الشؤون الداخلية', 'internal@dal.test', UserRole::InternalAffairsLeader],
+            ['معلم تحفيظ', 'quran.teacher@dal.test', UserRole::QuranTeacher],
+            ['معلم تجويد', 'tajweed.teacher@dal.test', UserRole::TajweedTeacher],
         ];
 
         foreach ($accounts as [$name, $email, $role]) {
@@ -215,7 +326,11 @@ class DemoSeeder extends Seeder
         });
 
         $this->levels = collect(['المستوى الأول — التمهيدي', 'المستوى الثاني — المتوسط', 'المستوى الثالث — المتقدم', 'المستوى الرابع — الإجازة'])
-            ->map(fn ($n, $i) => TajweedLevel::firstOrCreate(['name' => $n], ['sort_order' => $i + 1]));
+            ->map(fn ($n, $i) => TajweedLevel::firstOrCreate(['name' => $n], [
+                'sort_order' => $i + 1,
+                'plan' => 'دروس نظرية أسبوعية مع قراءة عملية وتصحيح التلاوة.',
+                'source' => $this->pick(['تحفة الأطفال', 'المقدمة الجزرية', 'هداية المستفيد']),
+            ]));
 
         $this->vendors = collect([
             ['قاعة الياسمين', VendorType::Venue, 'قاعة مناسبات', 9, true],
@@ -231,6 +346,31 @@ class DemoSeeder extends Seeder
         ])->map(fn ($v) => Vendor::firstOrCreate(['name' => $v[0]], [
             'type' => $v[1], 'service' => $v[2], 'rating' => $v[3], 'suitable_for_future' => $v[4],
             'phone' => $this->phone(), 'contact_person' => $this->person()[0], 'invoice_url' => $this->link(self::DRIVE_FILE),
+        ]));
+
+        $this->speakers = collect(range(1, 12))->map(function (int $i) {
+            [$name, $gender] = $this->person($i % 3 ? Gender::Male : Gender::Female);
+
+            return Speaker::firstOrCreate(['name' => $this->pick(['د. ', 'أ. ', 'الشيخ '])."{$name}"], [
+                'gender' => $gender,
+                'phone' => $this->phone(),
+                'affiliation' => $this->pick(['الجامعة الأردنية', 'جامعة اليرموك', 'وزارة الأوقاف', 'جمعية المحافظة على القرآن', 'الجامعة الهاشمية']),
+                'status' => SpeakerStatus::CanContact,
+            ]);
+        });
+
+        collect([
+            ['مكتبة الأقصى', 'كتب وجوائز للمسابقات', 'ذكر اسم المكتبة في الإعلان', false],
+            ['شركة النخبة للتجارة', 'دعم مالي 200 د.أ', 'شعار الشركة على اللافتات', false],
+            ['مطعم بيت الضيافة', 'وجبات خفيفة بنصف السعر', 'منشور شكر على الصفحة', false],
+            ['مؤسسة الإعلان السريع', 'طباعة لافتات', 'حصرية الإعلان طوال الفصل', true],
+        ])->each(fn ($s) => Sponsor::firstOrCreate(['name' => $s[0]], [
+            'contact_person' => $this->person()[0],
+            'phone' => $this->phone(),
+            'contribution' => $s[1],
+            'expectations' => $s[2],
+            'do_not_deal_again' => $s[3],
+            'do_not_deal_reason' => $s[3] ? 'طلبات مبالغ فيها وتأخر في التسليم' : null,
         ]));
     }
 
@@ -302,8 +442,11 @@ class DemoSeeder extends Seeder
                 'expected_attendance' => $expected,
                 'actual_attendance' => $done ? (int) round($expected * mt_rand(65, 115) / 100) : null,
                 'rating' => $done ? $this->pick([3, 4, 4, 4, 5, 5]) : null,
-                'archive_status' => $this->archiveStatus($semester, $done),
                 'drive_folder_url' => $done ? $this->link(self::DRIVE_FOLDER) : null,
+                ...$this->activityFiles($this->archiveStatus($semester, $done)),
+                'duration_minutes' => $done ? $this->pick([60, 90, 120, 180]) : null,
+                'agenda' => $done ? 'افتتاح وتلاوة، الكلمة الرئيسية، فقرة تفاعلية، الختام' : null,
+                'problems' => $done && $this->chance(30) ? $this->pick(['تأخر بدء النشاط ربع ساعة', 'ضعف الصوت في القاعة', 'نقص في الضيافة']) : null,
             ]);
 
             if ($done) {
@@ -323,7 +466,6 @@ class DemoSeeder extends Seeder
 
             $guestCount = mt_rand(0, 3);
             for ($g = 1; $g <= $guestCount; $g++) {
-                [$guestName, $gender] = $this->person();
                 $invitation = match (true) {
                     ! $happened => $this->pick([InvitationStatus::Invited, InvitationStatus::Approved, InvitationStatus::Approved]),
                     $status !== ActivityStatus::Completed => $this->pick([InvitationStatus::Apologized, InvitationStatus::RejectedByDeanship]),
@@ -331,11 +473,8 @@ class DemoSeeder extends Seeder
                 };
 
                 $activity->guests()->create([
-                    'name' => $this->pick(['د. ', 'أ. ', 'م. ', 'الشيخ ']).$guestName,
-                    'gender' => $gender,
-                    'phone' => $this->phone(),
+                    'speaker_id' => $this->speakers->random()->id,
                     'role' => $g === 1 ? GuestRole::Speaker : GuestRole::Guest,
-                    'affiliation' => $this->pick(['الجامعة الأردنية', 'جامعة اليرموك', 'وزارة الأوقاف', 'جمعية المحافظة على القرآن', 'الجامعة الهاشمية']),
                     'topic' => $g === 1 ? $name : null,
                     'invitation_status' => $invitation,
                 ]);
@@ -349,13 +488,47 @@ class DemoSeeder extends Seeder
         $count = $semester->term === Term::Summer ? 3 : 6;
         $teachers = $this->quranTeachers->where('is_active', true)->shuffle(mt_rand())->take($count)->values();
 
+        // Two Quran courses (circles share a surah / goal) and one hadith course.
+        $courses = [
+            QuranCourse::create([
+                'semester_id' => $semester->id, 'name' => 'مساق جزء عمّ', 'kind' => CourseKind::Quran,
+                'plan' => 'حفظ جزء عمّ كاملاً مع مراجعة أسبوعية.',
+                'target_from_surah' => 78, 'target_from_ayah' => 1, 'target_to_surah' => 114, 'target_to_ayah' => 6,
+            ]),
+            QuranCourse::create([
+                'semester_id' => $semester->id, 'name' => 'مساق سورة البقرة (1–100)', 'kind' => CourseKind::Quran,
+                'plan' => 'حفظ أول مئة آية من سورة البقرة.',
+                'target_from_surah' => 2, 'target_from_ayah' => 1, 'target_to_surah' => 2, 'target_to_ayah' => 100,
+            ]),
+        ];
+        QuranCourse::create([
+            'semester_id' => $semester->id, 'name' => 'الأربعون النووية', 'kind' => CourseKind::Hadith,
+            'plan' => 'حفظ عشرين حديثاً مع شرح مختصر.', 'achievement_rate' => mt_rand(50, 90),
+        ]);
+
+        if ($this->isPast($this->dateIn($semester, 0.8))) {
+            QuranCompetition::create([
+                'semester_id' => $semester->id, 'name' => 'مسابقة سورة الكهف', 'scope' => 'سورة الكهف',
+                'held_on' => $this->dateIn($semester, 0.8),
+                'plan' => 'حفظ السورة على أربعة أسابيع.',
+                'preparations' => 'تفعيل جروب المتسابقين، ولقاء عن مقاصد السورة.',
+                'participants' => mt_rand(15, 40),
+            ]);
+        }
+
         foreach ($teachers as $i => $teacher) {
             $reliability = mt_rand(70, 98); // per-teacher chance of holding a session as scheduled
+            $course = $courses[$i % 2];
+            $start = CarbonImmutable::parse($semester->starts_on)->addDays($i % 3);
+            $weeks = (int) floor(CarbonImmutable::parse($semester->ends_on)->diffInWeeks($start, absolute: true));
+
             $circle = QuranCircle::create([
                 'semester_id' => $semester->id,
                 'quran_teacher_id' => $teacher->id,
+                'quran_course_id' => $course->id,
                 'name' => $circleNames[$i],
                 'capacity' => mt_rand(8, 18),
+                'planned_sessions' => $weeks,
                 'teacher_rating' => mt_rand(12, 20) / 2,
                 'schedule' => $this->pick(['الأحد والثلاثاء 12:30', 'الاثنين والأربعاء 1:00', 'السبت 10:00', 'الخميس 11:30']),
                 'location' => $this->pick(['المسجد الجامعي', 'قاعة 105', 'قاعة الحلقات']),
@@ -363,8 +536,14 @@ class DemoSeeder extends Seeder
                 'drive_folder_url' => $this->link(self::DRIVE_FOLDER),
             ]);
 
-            $start = CarbonImmutable::parse($semester->starts_on)->addDays($i % 3);
-            $weeks = (int) floor(CarbonImmutable::parse($semester->ends_on)->diffInWeeks($start, absolute: true));
+            // Roster: each student takes the course target; where they have reached in it.
+            [$targetFrom, $targetTo] = $course->targetRange();
+            $roster = collect(range(1, mt_rand(6, 10)))->map(function () use ($circle, $teacher, $targetFrom) {
+                $student = $this->newStudent($teacher->gender);
+                $circle->enrollments()->create(['student_id' => $student->id]);
+
+                return ['id' => $student->id, 'start' => $targetFrom, 'next' => $targetFrom, 'diligence' => mt_rand(40, 95)];
+            })->all();
 
             foreach (range(0, max(0, $weeks - 1)) as $w) {
                 $date = $start->addWeeks($w);
@@ -373,29 +552,21 @@ class DemoSeeder extends Seeder
                 }
 
                 $apologized = ! $this->chance($reliability);
-                $circle->sessions()->create([
+                $this->seedSession($circle, $roster, $targetTo, [
                     'held_on' => $date,
                     'duration_minutes' => $this->pick([60, 75, 90]),
                     'mode' => $this->chance(20) ? SessionMode::Online : SessionMode::InPerson,
                     'teacher_attendance' => $apologized ? TeacherAttendance::Apologized : TeacherAttendance::Held,
-                    'total_students' => $circle->capacity,
-                    'present_students' => (int) round($circle->capacity * mt_rand(55, 100) / 100),
-                    'new_pages' => mt_rand(4, 24) / 2,
-                    'revision_pages' => mt_rand(10, 40) / 2,
                 ]);
 
                 $makeUp = $date->addDays(2);
                 if ($apologized && $this->chance(65) && $this->isPast($makeUp)) {
-                    $circle->sessions()->create([
+                    $this->seedSession($circle, $roster, $targetTo, [
                         'held_on' => $makeUp,
                         'duration_minutes' => 60,
                         'mode' => SessionMode::Online,
                         'teacher_attendance' => TeacherAttendance::Held,
                         'is_compensation' => true,
-                        'total_students' => $circle->capacity,
-                        'present_students' => (int) round($circle->capacity * mt_rand(45, 85) / 100),
-                        'new_pages' => mt_rand(2, 10) / 2,
-                        'revision_pages' => mt_rand(4, 20) / 2,
                     ]);
                 }
             }
@@ -423,6 +594,7 @@ class DemoSeeder extends Seeder
         $summer = $semester->term === Term::Summer;
         $levels = $summer ? $this->levels->take(2) : $this->levels;
         $sectionNo = 0;
+        $readFrom = null;
 
         foreach ($levels as $level) {
             foreach (range(1, $summer || $level->sort_order === 4 ? 1 : 2) as $_) {
@@ -441,23 +613,17 @@ class DemoSeeder extends Seeder
                     'drive_folder_url' => $this->link(self::DRIVE_FOLDER),
                 ]);
 
-                $students = collect(range(1, mt_rand(8, 14)))->map(function () {
-                    [$name, $gender] = $this->person();
-                    $this->studentSerial++;
-
-                    return TajweedStudent::create([
-                        'name' => $name,
-                        'gender' => $gender,
-                        'phone' => $this->phone(),
-                        'student_number' => '20'.str_pad((string) (240000 + $this->studentSerial), 6, '0', STR_PAD_LEFT),
-                    ]);
-                });
+                // A few Quran circle students also study Tajweed (one shared student list).
+                $shared = Student::query()->whereHas('quranCircles', fn ($q) => $q->where('semester_id', $semester->id))
+                    ->whereDoesntHave('enrollments', fn ($q) => $q->whereHas('section', fn ($q) => $q->where('semester_id', $semester->id)))
+                    ->inRandomOrder()->limit(mt_rand(0, 3))->get();
+                $students = $shared->concat(collect(range(1, mt_rand(6, 11)))->map(fn () => $this->newStudent()));
 
                 $semesterOver = $this->isPast(CarbonImmutable::parse($semester->ends_on));
                 foreach ($students as $student) {
                     $practical = mt_rand(50, 99);
                     $section->enrollments()->create([
-                        'tajweed_student_id' => $student->id,
+                        'student_id' => $student->id,
                         'recitation_score' => mt_rand(50, 99),
                         'practical_score' => $practical,
                         'final_exam_score' => $semesterOver ? mt_rand(45, 98) : null,
@@ -475,16 +641,47 @@ class DemoSeeder extends Seeder
                         break;
                     }
                     $type = $n % 2 ? LessonType::Practical : LessonType::Theoretical;
-                    $section->lessons()->create([
+                    $present = $students->filter(fn () => $this->chance(mt_rand(60, 100)))->pluck('id');
+                    $mode = $this->chance(15) ? SessionMode::Online : SessionMode::InPerson;
+
+                    // The practical reading moves on through the Mushaf from lesson to lesson.
+                    $readFrom = $readFrom ?? Mushaf::ayahId(2, 1);
+                    $readTo = min(Mushaf::AYAHS, $readFrom + mt_rand(8, 25));
+                    [$fs, $fa] = Mushaf::surahAyah($readFrom);
+                    [$ts, $ta] = Mushaf::surahAyah($readTo);
+
+                    $lesson = $section->lessons()->create([
                         'held_on' => $date,
                         'type' => $type,
+                        'mode' => $mode,
+                        'online_methods' => $mode === SessionMode::Online ? ['questions', 'kahoot'] : null,
                         'topic' => self::LESSON_TOPICS[$n % count(self::LESSON_TOPICS)],
                         'enrolled_count' => $students->count(),
-                        'present_count' => (int) round($students->count() * mt_rand(60, 100) / 100),
+                        'present_count' => $present->count(),
                         'interaction_rating' => mt_rand(3, 5),
                         'correction_rating' => $type === LessonType::Practical ? mt_rand(3, 5) : null,
+                        ...($type === LessonType::Practical ? [
+                            'reading_from_surah' => $fs, 'reading_from_ayah' => $fa, 'reading_to_surah' => $ts, 'reading_to_ayah' => $ta,
+                        ] : []),
                     ]);
+                    DB::table('tajweed_lesson_attendance')->insert($present->map(fn ($id) => ['tajweed_lesson_id' => $lesson->id, 'student_id' => $id])->all());
+
+                    if ($type === LessonType::Practical) {
+                        $readFrom = $readTo + 1;
+                    }
                 }
+                $readFrom = null;
+            }
+
+            if ($this->isPast(CarbonImmutable::parse($semester->ends_on))) {
+                TajweedExam::create([
+                    'semester_id' => $semester->id,
+                    'tajweed_level_id' => $level->id,
+                    'name' => 'امتحان اعتماد '.$level->name,
+                    'held_on' => CarbonImmutable::parse($semester->ends_on)->subDays(5),
+                    'exam_form_url' => $this->link(self::DRIVE_FILE),
+                    'difficulty' => mt_rand(2, 5),
+                ]);
             }
         }
     }

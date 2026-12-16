@@ -38,9 +38,9 @@ class PanelAccessTest extends TestCase
     public static function pages(): array
     {
         return [
-            'activities' => ['/panel/activities-dashboard', '/panel/activities', '/panel/activity-purchases', '/panel/activity-guests'],
-            'quran' => ['/panel/quran-dashboard', '/panel/quran-teachers', '/panel/quran-circles', '/panel/recitation-sessions', '/panel/circle-evaluations'],
-            'tajweed' => ['/panel/tajweed-dashboard', '/panel/tajweed-staff', '/panel/tajweed-levels', '/panel/tajweed-sections', '/panel/tajweed-lessons', '/panel/tajweed-students', '/panel/tajweed-enrollments'],
+            'activities' => ['/panel/activities-dashboard', '/panel/activities', '/panel/activity-purchases', '/panel/activity-guests', '/panel/speakers', '/panel/sponsors'],
+            'quran' => ['/panel/quran-dashboard', '/panel/quran-teachers', '/panel/quran-circles', '/panel/recitation-sessions', '/panel/circle-evaluations', '/panel/quran-courses', '/panel/quran-competitions'],
+            'tajweed' => ['/panel/tajweed-dashboard', '/panel/tajweed-staff', '/panel/tajweed-levels', '/panel/tajweed-sections', '/panel/tajweed-lessons', '/panel/tajweed-enrollments', '/panel/tajweed-exams', '/panel/tajweed-graduates'],
             'internal_affairs' => ['/panel/internal-affairs-dashboard', '/panel/internal-activities', '/panel/vendors'],
         ];
     }
@@ -112,6 +112,9 @@ class PanelAccessTest extends TestCase
             }
         }
 
+        // The student list is shared by the Quran and Tajweed teams.
+        $this->get('/panel/students')->assertStatus(in_array($team, ['quran', 'tajweed'], true) ? 200 : 403);
+
         $this->get('/panel/users')->assertForbidden();
     }
 
@@ -147,11 +150,12 @@ class PanelAccessTest extends TestCase
         }
     }
 
-    public function test_admin_cannot_enter_team_data_but_manages_users(): void
+    public function test_admin_edits_team_data_and_manages_users(): void
     {
         $admin = $this->as(UserRole::Admin);
 
-        $this->assertFalse($admin->can('create', Activity::class));
+        $this->assertTrue($admin->can('create', Activity::class));
+        $this->assertTrue($admin->can('create', QuranCircle::class));
         $this->assertTrue($admin->can('viewAny', Activity::class));
         $this->get('/panel/users')->assertOk();
     }

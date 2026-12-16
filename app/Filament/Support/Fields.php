@@ -4,12 +4,19 @@ namespace App\Filament\Support;
 
 use App\Enums\ArchiveStatus;
 use App\Enums\Gender;
+use App\Enums\UserRole;
 use App\Models\Semester;
+use App\Models\User;
 use App\Support\DriveLink;
+use App\Support\Kpi\Kpi;
+use App\Support\Quran\Mushaf;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
+use Filament\Schemas\Components\Fieldset;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 
 /** Reusable, consistent form fields for every team. */
@@ -134,6 +141,67 @@ final class Fields
             ->default(ArchiveStatus::NotArchived)
             ->inline()
             ->required();
+    }
+
+    /**
+     * An ayah range in the Madani Mushaf: from surah:ayah to surah:ayah, with a live page count.
+     *
+     * @param  array{0: string, 1: string, 2: string, 3: string}  $names  from surah, from ayah, to surah, to ayah
+     */
+    public static function ayahRange(array $names, bool $required = false, string $label = 'النطاق'): Fieldset
+    {
+        [$fromSurah, $fromAyah, $toSurah, $toAyah] = $names;
+
+        $surah = fn (string $name, string $label) => Select::make($name)
+            ->label($label)
+            ->options(Mushaf::surahOptions())
+            ->searchable()
+            ->required($required)
+            ->live();
+
+        $ayah = fn (string $name, string $surahField) => TextInput::make($name)
+            ->label('الآية')
+            ->numeric()
+            ->minValue(1)
+            ->maxValue(fn (Get $get) => $get($surahField) ? Mushaf::ayahCount((int) $get($surahField)) : 286)
+            ->required(fn (Get $get) => $required || filled($get($surahField)))
+            ->live(onBlur: true);
+
+        return Fieldset::make($label)
+            ->columns(['default' => 2, 'md' => 4])
+            ->schema([
+                $surah($fromSurah, 'من سورة'),
+                $ayah($fromAyah, $fromSurah),
+                $surah($toSurah, 'إلى سورة'),
+                $ayah($toAyah, $toSurah),
+                Text::make(function (Get $get) use ($fromSurah, $fromAyah, $toSurah, $toAyah): ?string {
+                    $from = [(int) $get($fromSurah), (int) $get($fromAyah)];
+                    $to = [(int) $get($toSurah), (int) $get($toAyah)];
+
+                    if (! Mushaf::isValid(...$from) || ! Mushaf::isValid(...$to)) {
+                        return null;
+                    }
+
+                    $pages = Mushaf::pages(Mushaf::ayahId(...$from), Mushaf::ayahId(...$to));
+
+                    return 'عدد الصفحات: '.Kpi::number($pages, 2);
+                })->color('primary')->columnSpanFull(),
+            ])
+            ->columnSpanFull();
+    }
+
+    /** Links a teacher record to the sign-in an admin created for them (role: teacher). */
+    public static function teacherAccount(UserRole $role): Select
+    {
+        return Select::make('user_id')
+            ->label('حساب الدخول')
+            ->options(fn () => User::query()->where('role', $role)->where('is_active', true)->orderBy('name')
+                ->get()->mapWithKeys(fn (User $u) => [$u->id => "{$u->name} — {$u->email}"]))
+            ->searchable()
+            ->unique(ignoreRecord: true)
+            ->validationMessages(['unique' => 'هذا الحساب مربوط بمعلم آخر.'])
+            ->helperText('يُنشئ مدير النظام الحساب بدور «'.$role->getLabel().'»، ثم يُربط هنا ليرى المعلم حلقاته فقط.')
+            ->columnSpanFull();
     }
 
     public static function canPreview(?string $url): bool

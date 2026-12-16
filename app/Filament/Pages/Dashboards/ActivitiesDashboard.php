@@ -3,9 +3,10 @@
 namespace App\Filament\Pages\Dashboards;
 
 use App\Enums\Team;
+use App\Filament\Widgets\Activities\ActivitiesAttendanceChart;
+use App\Filament\Widgets\Activities\ActivitiesBySemesterTable;
 use App\Filament\Widgets\Activities\ActivitiesStats;
 use App\Filament\Widgets\Activities\ActivitiesStatusChart;
-use App\Filament\Widgets\Activities\ActivitiesAttendanceChart;
 use App\Filament\Widgets\Activities\GuestsStatusChart;
 use App\Filament\Widgets\Activities\SuppliersTable;
 use BackedEnum;
@@ -30,6 +31,7 @@ class ActivitiesDashboard extends BaseDashboard
     {
         return [
             ActivitiesStats::class,
+            ActivitiesBySemesterTable::class,
             ActivitiesStatusChart::class,
             ActivitiesAttendanceChart::class,
             GuestsStatusChart::class,

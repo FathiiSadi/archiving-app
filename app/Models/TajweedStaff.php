@@ -7,13 +7,14 @@ use App\Enums\StaffRole;
 use App\Enums\Team;
 use App\Models\Contracts\TeamOwned;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class TajweedStaff extends Model implements TeamOwned
 {
     protected $table = 'tajweed_staff';
 
-    protected $fillable = ['name', 'gender', 'phone', 'role', 'is_active', 'notes'];
+    protected $fillable = ['user_id', 'name', 'gender', 'phone', 'role', 'is_active', 'notes'];
 
     protected $hidden = ['phone'];
 
@@ -40,5 +41,11 @@ class TajweedStaff extends Model implements TeamOwned
     public function supervisedSections(): HasMany
     {
         return $this->hasMany(TajweedSection::class, 'supervisor_id');
+    }
+
+    /** The teacher's own sign-in, if they have one. */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }

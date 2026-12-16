@@ -45,12 +45,13 @@ class UserResource extends Resource
             Select::make('role')->label('الدور')->options(UserRole::class)->required()->native(false)
                 // An admin cannot change their own role, so the system always keeps at least one admin.
                 ->disabled(fn (?User $record) => (bool) $record?->is(auth()->user()))
-                ->helperText('قائد الفريق وحده يستطيع إدخال بيانات فريقه.'),
+                ->helperText('قائد الفريق يُدخل بيانات فريقه، ومدير النظام يعدّل على كل شيء.'),
             TextInput::make('password')->label('كلمة المرور')->password()->revealable()
-                ->required(fn (string $operation) => $operation === 'create')
                 ->dehydrated(fn (?string $state) => filled($state))
                 ->rule(Password::default())
-                ->helperText(fn (string $operation) => $operation === 'edit' ? 'اتركها فارغة للإبقاء على كلمة المرور الحالية.' : null),
+                ->helperText(fn (string $operation) => $operation === 'edit'
+                    ? 'اتركها فارغة للإبقاء على كلمة المرور الحالية.'
+                    : 'اختيارية: بدونها يسجّل المستخدم الدخول عبر Google بنفس البريد فقط.'),
             Toggle::make('is_active')->label('الحساب مفعّل')->default(true)
                 ->disabled(fn (?User $record) => $record?->is(auth()->user())),
         ]);
@@ -64,6 +65,9 @@ class UserResource extends Resource
                 TextColumn::make('name')->label('الاسم')->searchable()->weight('medium'),
                 TextColumn::make('email')->label('البريد')->searchable()->extraAttributes(['dir' => 'ltr']),
                 TextColumn::make('role')->label('الدور')->badge(),
+                IconColumn::make('google_id')->label('Google')->boolean()->alignCenter()
+                    ->state(fn (User $record) => filled($record->google_id))
+                    ->tooltip(fn (User $record) => filled($record->google_id) ? 'سجّل الدخول عبر Google من قبل' : 'لم يستخدم Google بعد'),
                 IconColumn::make('is_active')->label('مفعّل')->boolean()->alignCenter(),
                 TextColumn::make('created_at')->label('أُنشئ')->since()->toggleable(isToggledHiddenByDefault: true),
             ])

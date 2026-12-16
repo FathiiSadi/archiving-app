@@ -13,6 +13,8 @@ enum UserRole: string implements HasColor, HasLabel
     case QuranLeader = 'quran_leader';
     case TajweedLeader = 'tajweed_leader';
     case InternalAffairsLeader = 'internal_affairs_leader';
+    case QuranTeacher = 'quran_teacher';
+    case TajweedTeacher = 'tajweed_teacher';
 
     public function getLabel(): string
     {
@@ -23,6 +25,8 @@ enum UserRole: string implements HasColor, HasLabel
             self::QuranLeader => 'قائد فريق التحفيظ',
             self::TajweedLeader => 'قائد فريق التجويد',
             self::InternalAffairsLeader => 'قائد فريق الشؤون الداخلية',
+            self::QuranTeacher => 'معلم تحفيظ',
+            self::TajweedTeacher => 'معلم تجويد',
         };
     }
 
@@ -35,6 +39,7 @@ enum UserRole: string implements HasColor, HasLabel
             self::QuranLeader => 'gray',
             self::TajweedLeader => 'gray',
             self::InternalAffairsLeader => 'gray',
+            self::QuranTeacher, self::TajweedTeacher => 'info',
         };
     }
 
@@ -42,8 +47,8 @@ enum UserRole: string implements HasColor, HasLabel
     {
         return match ($this) {
             self::ActivitiesLeader => Team::Activities,
-            self::QuranLeader => Team::Quran,
-            self::TajweedLeader => Team::Tajweed,
+            self::QuranLeader, self::QuranTeacher => Team::Quran,
+            self::TajweedLeader, self::TajweedTeacher => Team::Tajweed,
             self::InternalAffairsLeader => Team::InternalAffairs,
             default => null,
         };
@@ -51,6 +56,12 @@ enum UserRole: string implements HasColor, HasLabel
 
     public function isLeader(): bool
     {
-        return $this->team() !== null;
+        return $this->team() !== null && ! $this->isTeacher();
+    }
+
+    /** Teachers sign in to follow up their own circles / sections only. */
+    public function isTeacher(): bool
+    {
+        return $this === self::QuranTeacher || $this === self::TajweedTeacher;
     }
 }

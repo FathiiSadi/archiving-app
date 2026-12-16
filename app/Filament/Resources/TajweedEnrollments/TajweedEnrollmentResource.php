@@ -4,8 +4,8 @@ namespace App\Filament\Resources\TajweedEnrollments;
 
 use App\Enums\Eligibility;
 use App\Enums\Team;
+use App\Filament\Resources\Students\StudentResource;
 use App\Filament\Resources\TajweedEnrollments\Pages\ManageTajweedEnrollments;
-use App\Filament\Resources\TajweedStudents\TajweedStudentResource;
 use App\Filament\Support\Fields;
 use App\Filament\Support\Filters;
 use App\Models\Semester;
@@ -61,7 +61,7 @@ class TajweedEnrollmentResource extends Resource
                         ->required()
                         ->live(),
                 ] : []),
-                Select::make('tajweed_student_id')
+                Select::make('student_id')
                     ->label('الطالب')
                     ->relationship('student', 'name')
                     ->searchable()
@@ -75,7 +75,7 @@ class TajweedEnrollmentResource extends Resource
                         ),
                     )
                     ->validationMessages(['unique' => 'هذا الطالب مسجل في الشعبة مسبقاً.'])
-                    ->createOptionForm(TajweedStudentResource::formComponents())
+                    ->createOptionForm(StudentResource::formComponents())
                     ->createOptionModalHeading('إضافة طالب جديد'),
             ]),
             Grid::make(['default' => 1, 'md' => 3])->schema([
@@ -142,6 +142,12 @@ class TajweedEnrollmentResource extends Resource
             ->recordActions([ActionGroup::make([EditAction::make()->modalWidth('3xl'), DeleteAction::make()])])
             ->toolbarActions([BulkActionGroup::make([self::eligibilityBulkAction()])])
             ->emptyStateHeading('لا توجد نتائج مسجلة');
+    }
+
+    /** Team-wide list: instructors see their own students on their section page instead. */
+    public static function canViewAny(): bool
+    {
+        return ! auth()->user()?->isTeacher() && parent::canViewAny();
     }
 
     public static function getPages(): array
