@@ -13,7 +13,7 @@ class ManageSponsors extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->modalWidth('3xl'),
+            CreateAction::make()->modalWidth('4xl'),
         ];
     }
 }

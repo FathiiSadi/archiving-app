@@ -174,6 +174,10 @@ class QuranCircleResource extends Resource
                     TextEntry::make('pages')->label('إجمالي الصفحات المسمّعة')
                         ->state(fn (QuranCircle $record) => Kpi::number($summary($record)['pages'], 1))
                         ->size('lg')->weight('bold'),
+                    TextEntry::make('points')->label('مجموع نقاط الطلاب')
+                        ->state(fn (QuranCircle $record) => Kpi::number($summary($record)['points'], 1))
+                        ->helperText('5 لكل صفحة حفظ، 1.5 لكل صفحة مراجعة')
+                        ->size('lg')->weight('bold'),
                     TextEntry::make('avg_attendance')->label('متوسط حضور الطلاب')
                         ->state(fn (QuranCircle $record) => Kpi::percent($summary($record)['avg_attendance']))
                         ->size('lg')->weight('bold'),

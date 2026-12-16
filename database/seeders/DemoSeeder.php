@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Enums\ActivityStatus;
 use App\Enums\ArchiveStatus;
 use App\Enums\CourseKind;
-use App\Enums\Eligibility;
 use App\Enums\Gender;
 use App\Enums\GuestRole;
 use App\Enums\InvitationStatus;
@@ -621,13 +620,11 @@ class DemoSeeder extends Seeder
 
                 $semesterOver = $this->isPast(CarbonImmutable::parse($semester->ends_on));
                 foreach ($students as $student) {
-                    $practical = mt_rand(50, 99);
+                    // Exam results (and so pass / fail) exist once the semester is over.
                     $section->enrollments()->create([
                         'student_id' => $student->id,
-                        'recitation_score' => mt_rand(50, 99),
-                        'practical_score' => $practical,
-                        'final_exam_score' => $semesterOver ? mt_rand(45, 98) : null,
-                        'eligibility' => ! $semesterOver ? Eligibility::Pending : ($practical >= 70 ? Eligibility::Eligible : Eligibility::NotEligible),
+                        'practical_score' => $semesterOver ? mt_rand(50, 99) : null,
+                        'recitation_score' => $semesterOver ? mt_rand(50, 99) : null,
                     ]);
                 }
 

@@ -14,9 +14,9 @@ enum Eligibility: string implements HasColor, HasLabel
     public function getLabel(): string
     {
         return match ($this) {
-            self::Pending => 'قيد التقييم',
-            self::Eligible => 'مؤهل للانتقال',
-            self::NotEligible => 'غير مؤهل',
+            self::Pending => 'بانتظار الاختبار',
+            self::Eligible => 'اجتاز',
+            self::NotEligible => 'لم يجتز',
         };
     }
 

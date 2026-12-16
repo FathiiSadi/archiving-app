@@ -16,10 +16,21 @@ use Illuminate\Support\Facades\DB;
  *  - student attendance   = sessions the student attended ÷ sessions held;
  *  - recitation commitment = sessions the student recited in ÷ sessions they attended;
  *  - achievement          = share of the student's target range memorised (overlaps counted once);
- *  - circle achievement   = average of its students' achievement.
+ *  - circle achievement   = average of its students' achievement;
+ *  - points               = 5 per new page memorised + 1.5 per page revised.
  */
 final class CircleProgress
 {
+    /** Quran team points: each new page memorised and each page revised. */
+    public const POINTS_PER_NEW_PAGE = 5;
+
+    public const POINTS_PER_REVISION_PAGE = 1.5;
+
+    public static function points(float $memorizedPages, float $revisionPages): float
+    {
+        return round($memorizedPages * self::POINTS_PER_NEW_PAGE + $revisionPages * self::POINTS_PER_REVISION_PAGE, 1);
+    }
+
     private ?Collection $students = null;
 
     private ?array $summary = null;
@@ -36,7 +47,7 @@ final class CircleProgress
         return self::$cache[$circle] ??= new self($circle);
     }
 
-    /** @return array{held: int, planned: int, teacher_commitment: ?float, pages: float, students: int, avg_attendance: ?float, avg_achievement: ?float} */
+    /** @return array{held: int, planned: int, teacher_commitment: ?float, pages: float, students: int, avg_attendance: ?float, avg_achievement: ?float, points: float} */
     public function summary(): array
     {
         return $this->summary ??= (function () {
@@ -51,6 +62,7 @@ final class CircleProgress
                 'students' => $students->count(),
                 'avg_attendance' => Kpi::avg($students->avg('attendance_rate')),
                 'avg_achievement' => Kpi::avg($students->whereNotNull('achievement')->avg('achievement')),
+                'points' => round((float) $students->sum('points'), 1),
             ];
         })();
     }
@@ -58,7 +70,7 @@ final class CircleProgress
     /**
      * One row per student on the roster.
      *
-     * @return Collection<int, array{enrollment: QuranCircleStudent, name: string, present: int, attendance_rate: ?float, recited_sessions: int, recitation_commitment: ?float, memorized_pages: float, revision_pages: float, achievement: ?float, target: ?string, target_pages: ?float}>
+     * @return Collection<int, array{enrollment: QuranCircleStudent, name: string, present: int, attendance_rate: ?float, recited_sessions: int, recitation_commitment: ?float, memorized_pages: float, revision_pages: float, points: float, achievement: ?float, target: ?string, target_pages: ?float}>
      */
     public function students(): Collection
     {
@@ -89,6 +101,9 @@ final class CircleProgress
                         ? Mushaf::pagesOfUnion($memorized->map(fn ($r) => [(int) $r->from_id, (int) $r->to_id])->all(), ...$range)
                         : null;
 
+                    $memorizedPages = round((float) $memorized->sum('pages'), 2);
+                    $revisionPages = round((float) $mine->where('type', RecitationType::Revision->value)->sum('pages'), 2);
+
                     return [
                         'enrollment' => $enrollment,
                         'name' => $enrollment->student->name,
@@ -96,8 +111,9 @@ final class CircleProgress
                         'attendance_rate' => Kpi::rate($presentCount, $held->count()),
                         'recited_sessions' => $recitedSessions,
                         'recitation_commitment' => Kpi::rate($recitedSessions, $presentCount),
-                        'memorized_pages' => round((float) $memorized->sum('pages'), 2),
-                        'revision_pages' => round((float) $mine->where('type', RecitationType::Revision->value)->sum('pages'), 2),
+                        'memorized_pages' => $memorizedPages,
+                        'revision_pages' => $revisionPages,
+                        'points' => self::points($memorizedPages, $revisionPages),
                         'achievement' => $targetPages ? min(100.0, Kpi::rate($done, $targetPages)) : null,
                         'target' => $enrollment->targetLabel(),
                         'target_pages' => $targetPages,

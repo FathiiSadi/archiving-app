@@ -36,6 +36,7 @@ class CirclesProgressTable extends DalTableWidget
                         'commitment' => Kpi::percent($s['teacher_commitment']),
                         'pages' => Kpi::number($s['pages'], 1),
                         'attendance' => Kpi::percent($s['avg_attendance']),
+                        'points' => Kpi::number($s['points'], 1),
                         'achievement' => Kpi::percent($s['avg_achievement']),
                         'achievement_raw' => $s['avg_achievement'],
                     ]];
@@ -50,6 +51,7 @@ class CirclesProgressTable extends DalTableWidget
                 TextColumn::make('commitment')->label('التزام المعلم'),
                 TextColumn::make('pages')->label('الصفحات المسمّعة'),
                 TextColumn::make('attendance')->label('حضور الطلاب'),
+                TextColumn::make('points')->label('النقاط'),
                 TextColumn::make('achievement')->label('نسبة الإنجاز')->badge()
                     ->color(fn (array $record) => match (true) {
                         $record['achievement_raw'] === null => 'gray',

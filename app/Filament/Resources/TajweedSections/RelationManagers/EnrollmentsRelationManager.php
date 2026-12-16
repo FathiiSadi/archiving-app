@@ -6,7 +6,6 @@ use App\Filament\Resources\TajweedEnrollments\TajweedEnrollmentResource;
 use App\Models\TajweedEnrollment;
 use App\Support\Kpi\Kpi;
 use App\Support\Quran\SectionProgress;
-use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -51,7 +50,6 @@ class EnrollmentsRelationManager extends RelationManager
             ])
             ->headerActions([CreateAction::make()->label('تسجيل طالب')->modalWidth('3xl')])
             ->recordActions([EditAction::make()->modalWidth('3xl'), DeleteAction::make()])
-            ->toolbarActions([BulkActionGroup::make([TajweedEnrollmentResource::eligibilityBulkAction()])])
             ->emptyStateHeading('لا يوجد طلاب في هذه الشعبة');
     }
 }

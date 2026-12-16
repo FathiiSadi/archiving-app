@@ -30,6 +30,32 @@ class TajweedEnrollment extends Model implements TeacherAccessible
         return Team::Tajweed;
     }
 
+    /** The exam: 60% practical + 40% theory; 70% passes. */
+    public const PRACTICAL_WEIGHT = 0.6;
+
+    public const THEORY_WEIGHT = 0.4;
+
+    public const PASS_MARK = 70;
+
+    protected static function booted(): void
+    {
+        static::saving(function (TajweedEnrollment $enrollment): void {
+            [$enrollment->final_exam_score, $enrollment->eligibility] = self::result($enrollment->practical_score, $enrollment->recitation_score);
+        });
+    }
+
+    /** @return array{0: ?float, 1: Eligibility} the weighted result and whether it passes */
+    public static function result(mixed $practical, mixed $theory): array
+    {
+        if ($practical === null || $practical === '' || $theory === null || $theory === '') {
+            return [null, Eligibility::Pending];
+        }
+
+        $final = round((float) $practical * self::PRACTICAL_WEIGHT + (float) $theory * self::THEORY_WEIGHT, 2);
+
+        return [$final, $final >= self::PASS_MARK ? Eligibility::Eligible : Eligibility::NotEligible];
+    }
+
     public static function teachersMayWrite(): bool
     {
         return false;

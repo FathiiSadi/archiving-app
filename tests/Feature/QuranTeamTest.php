@@ -104,6 +104,8 @@ class QuranTeamTest extends TestCase
         $this->assertEquals(100.0, $rows[$ahmad]['attendance_rate']);
         $this->assertEquals(100.0, $rows[$ahmad]['recitation_commitment']);
         $this->assertEquals(50.0, $rows[$ahmad]['achievement']); // page 2 of pages 2–3
+        $this->assertEquals(6.5, $rows[$ahmad]['points']);       // 1 new page × 5 + 1 revised page × 1.5
+        $this->assertEquals(6.5, $progress->summary()['points']);
         $this->assertEquals(0.0, $rows[$khaled]['attendance_rate']);
         $this->assertEquals(25.0, $progress->summary()['teacher_commitment']); // 1 of 4 planned
         $this->assertEquals(25.0, $progress->summary()['avg_achievement']);

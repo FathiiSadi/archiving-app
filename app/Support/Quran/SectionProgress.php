@@ -2,6 +2,7 @@
 
 namespace App\Support\Quran;
 
+use App\Enums\Eligibility;
 use App\Models\TajweedEnrollment;
 use App\Models\TajweedSection;
 use App\Support\Kpi\Kpi;
@@ -12,7 +13,8 @@ use Illuminate\Support\Facades\DB;
  * A Tajweed section's semester follow-up:
  *  - teacher commitment = lessons given ÷ lessons planned by the Tajweed leader;
  *  - practical reading  = pages read in class (overlaps counted once) and where, e.g. "البقرة 1–141";
- *  - student attendance = lessons the student attended ÷ lessons given.
+ *  - student attendance = lessons the student attended ÷ lessons given;
+ *  - pass rate          = students who passed the exam (60% practical + 40% theory ≥ 70%) ÷ students examined.
  */
 final class SectionProgress
 {
@@ -32,7 +34,7 @@ final class SectionProgress
         return self::$cache[$section] ??= new self($section);
     }
 
-    /** @return array{held: int, planned: int, teacher_commitment: ?float, reading_pages: float, reading: ?string, students: int, avg_attendance: ?float} */
+    /** @return array{held: int, planned: int, teacher_commitment: ?float, reading_pages: float, reading: ?string, students: int, avg_attendance: ?float, passed: int, pass_rate: ?float} */
     public function summary(): array
     {
         return $this->summary ??= (function () {
@@ -48,6 +50,8 @@ final class SectionProgress
                 'reading' => $merged ? implode('، ', array_map(fn ($r) => Mushaf::describe(...$r), $merged)) : null,
                 'students' => $this->students()->count(),
                 'avg_attendance' => Kpi::avg($this->students()->avg('attendance_rate')),
+                'passed' => $passed = $this->students()->filter(fn ($r) => $r['enrollment']->eligibility === Eligibility::Eligible)->count(),
+                'pass_rate' => Kpi::rate($passed, $this->students()->filter(fn ($r) => $r['enrollment']->eligibility !== Eligibility::Pending)->count()),
             ];
         })();
     }

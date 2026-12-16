@@ -130,8 +130,12 @@ class TajweedTeamTest extends TestCase
         $this->as(UserRole::TajweedLeader);
         $section = $this->section();
         [$a, $b, $c] = $section->enrollments()->get()->all();
-        $a->update(['eligibility' => Eligibility::Eligible]);
-        $b->update(['eligibility' => Eligibility::NotEligible]);
+        $a->update(['practical_score' => 80, 'recitation_score' => 70]); // 76 → passes
+        $b->update(['practical_score' => 70, 'recitation_score' => 60]); // 66 → fails
+        $this->assertSame(Eligibility::Eligible, $a->fresh()->eligibility);
+        $this->assertEquals(76.0, (float) $a->fresh()->final_exam_score);
+        $this->assertSame(Eligibility::NotEligible, $b->fresh()->eligibility);
+        $this->assertSame(Eligibility::Pending, $c->fresh()->eligibility);
 
         $exam = TajweedExam::create(['semester_id' => $section->semester_id, 'tajweed_level_id' => $section->tajweed_level_id, 'name' => 'امتحان']);
         $results = $exam->results();

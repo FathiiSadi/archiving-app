@@ -161,7 +161,11 @@ class TajweedSectionResource extends Resource
                     TextEntry::make('avg_attendance')->label('متوسط حضور الطلاب')
                         ->state(fn (TajweedSection $record) => Kpi::percent($summary($record)['avg_attendance']))
                         ->size('lg')->weight('bold'),
-                    TextEntry::make('reading')->label('ما تمت قراءته')
+                    TextEntry::make('pass_rate')->label('نسبة الاجتياز')
+                        ->state(fn (TajweedSection $record) => Kpi::percent($summary($record)['pass_rate']))
+                        ->helperText(fn (TajweedSection $record) => $summary($record)['passed'].' طالب اجتاز الاختبار')
+                        ->size('lg')->weight('bold')->color('primary'),
+                    TextEntry::make('reading')->label('ما تمت قراءته')->columnSpanFull()
                         ->state(fn (TajweedSection $record) => $summary($record)['reading'])
                         ->placeholder('—'),
                 ]),

@@ -83,6 +83,9 @@ class StudentsRelationManager extends RelationManager
                     ->state(fn (QuranCircleStudent $r) => Kpi::number($this->row($r)['memorized_pages'] ?? 0, 1)),
                 TextColumn::make('revision_pages')->label('مراجعة (صفحة)')
                     ->state(fn (QuranCircleStudent $r) => Kpi::number($this->row($r)['revision_pages'] ?? 0, 1)),
+                TextColumn::make('points')->label('النقاط')->weight('bold')
+                    ->state(fn (QuranCircleStudent $r) => Kpi::number($this->row($r)['points'] ?? 0, 1))
+                    ->tooltip('5 نقاط لكل صفحة حفظ جديد، و1.5 نقطة لكل صفحة مراجعة'),
                 TextColumn::make('achievement')->label('نسبة الإنجاز')->badge()
                     ->state(fn (QuranCircleStudent $r) => Kpi::percent($this->row($r)['achievement'] ?? null))
                     ->color(fn (QuranCircleStudent $r) => match (true) {

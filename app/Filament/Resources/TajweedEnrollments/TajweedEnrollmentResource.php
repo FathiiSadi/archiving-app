@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\TajweedEnrollments;
 
 use App\Enums\Eligibility;
-use App\Enums\Team;
 use App\Filament\Resources\Students\StudentResource;
 use App\Filament\Resources\TajweedEnrollments\Pages\ManageTajweedEnrollments;
 use App\Filament\Support\Fields;
@@ -11,17 +10,17 @@ use App\Filament\Support\Filters;
 use App\Models\Semester;
 use App\Models\TajweedEnrollment;
 use App\Models\TajweedSection;
+use App\Support\Kpi\Kpi;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
-use Filament\Actions\BulkAction;
-use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\ToggleButtons;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Summarizers\Average;
@@ -29,7 +28,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\Rules\Unique;
 use UnitEnum;
 
@@ -78,17 +76,17 @@ class TajweedEnrollmentResource extends Resource
                     ->createOptionForm(StudentResource::formComponents())
                     ->createOptionModalHeading('إضافة طالب جديد'),
             ]),
-            Grid::make(['default' => 1, 'md' => 3])->schema([
-                Fields::score('recitation_score', 'درجة التسميع النظري'),
-                Fields::score('practical_score', 'درجة الإتقان العملي'),
-                Fields::score('final_exam_score', 'درجة الاختبار النهائي'),
+            Grid::make(['default' => 1, 'md' => 2])->schema([
+                Fields::score('practical_score', 'الاختبار العملي (60٪)')->live(onBlur: true),
+                Fields::score('recitation_score', 'الاختبار النظري (40٪)')->live(onBlur: true),
+                Text::make(function (Get $get): string {
+                    [$final, $eligibility] = TajweedEnrollment::result($get('practical_score'), $get('recitation_score'));
+
+                    return $final === null
+                        ? 'تظهر النتيجة بعد إدخال الدرجتين. النجاح من '.TajweedEnrollment::PASS_MARK.'٪.'
+                        : 'النتيجة النهائية: '.Kpi::number($final, 1).'٪ — '.$eligibility->getLabel();
+                })->color('primary')->weight('medium')->columnSpanFull(),
             ]),
-            ToggleButtons::make('eligibility')
-                ->label('الأهلية للانتقال للمستوى التالي')
-                ->options(Eligibility::class)
-                ->default(Eligibility::Pending)
-                ->inline()
-                ->required(),
             Textarea::make('notes')->label('ملاحظات')->rows(2),
         ];
     }
@@ -102,24 +100,11 @@ class TajweedEnrollmentResource extends Resource
                 ->description(fn (TajweedEnrollment $r) => $r->student?->student_number),
             ...($withSection ? [TextColumn::make('section.name')->label('الشعبة')->searchable()
                 ->description(fn (TajweedEnrollment $r) => $r->section?->level?->name)] : []),
-            TextColumn::make('recitation_score')->label('التسميع النظري')->numeric(decimalPlaces: 1)->placeholder('—')->alignCenter()->summarize($avg()),
-            TextColumn::make('practical_score')->label('الإتقان العملي')->numeric(decimalPlaces: 1)->placeholder('—')->alignCenter()->summarize($avg()),
-            TextColumn::make('final_exam_score')->label('الاختبار النهائي')->numeric(decimalPlaces: 1)->placeholder('—')->alignCenter()->summarize($avg()),
-            TextColumn::make('eligibility')->label('الأهلية')->badge()->sortable(),
+            TextColumn::make('recitation_score')->label('النظري (40٪)')->numeric(decimalPlaces: 1)->placeholder('—')->alignCenter()->summarize($avg()),
+            TextColumn::make('practical_score')->label('العملي (60٪)')->numeric(decimalPlaces: 1)->placeholder('—')->alignCenter()->summarize($avg()),
+            TextColumn::make('final_exam_score')->label('النتيجة النهائية')->numeric(decimalPlaces: 1)->placeholder('—')->alignCenter()->summarize($avg()),
+            TextColumn::make('eligibility')->label('الاجتياز')->badge()->sortable(),
         ];
-    }
-
-    public static function eligibilityBulkAction(): BulkAction
-    {
-        return BulkAction::make('setEligibility')
-            ->label('تحديد الأهلية')
-            ->icon(Heroicon::OutlinedCheckBadge)
-            ->schema([
-                ToggleButtons::make('eligibility')->label('الأهلية')->options(Eligibility::class)->inline()->required(),
-            ])
-            ->action(fn (Collection $records, array $data) => $records->each->update(['eligibility' => $data['eligibility']]))
-            ->visible(fn () => (bool) auth()->user()?->canManageTeam(Team::Tajweed))
-            ->deselectRecordsAfterCompletion();
     }
 
     public static function form(Schema $schema): Schema
@@ -137,10 +122,9 @@ class TajweedEnrollmentResource extends Resource
                 Filters::period('section'),
                 Filters::perSemesterRecord('tajweed_section_id', 'section', 'الشعبة'),
                 Filters::gender('student', 'جنس الطالب'),
-                SelectFilter::make('eligibility')->label('الأهلية')->options(Eligibility::class),
+                SelectFilter::make('eligibility')->label('الاجتياز')->options(Eligibility::class),
             ])
             ->recordActions([ActionGroup::make([EditAction::make()->modalWidth('3xl'), DeleteAction::make()])])
-            ->toolbarActions([BulkActionGroup::make([self::eligibilityBulkAction()])])
             ->emptyStateHeading('لا توجد نتائج مسجلة');
     }
 
